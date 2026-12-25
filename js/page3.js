@@ -3165,173 +3165,67 @@ function ccGradientStyle(color,color2,angle){
             }, 300);
         }
     }
- function exportProject(){
+function exportProject() {
     var btn = document.getElementById("exportBtn");
     var message = document.getElementById("editorMessage");
     var data = finalPayload();
 
-    if(!CapStorage.isCEP()){
+    console.log("[CapCrush][exportProject] Started", {
+        isCEP: !!(window.CapStorage && typeof CapStorage.isCEP === "function" && CapStorage.isCEP()),
+        itemCount: (data && Array.isArray(data.renderItems)) ? data.renderItems.length : 0
+    });
+
+    if (!CapStorage.isCEP()) {
         CapStorage.downloadJSON("capcrush-final.json", data);
         message.textContent = "Browser mode: final JSON downloaded.";
+        console.log("[CapCrush][exportProject] Browser mode export complete.");
         return;
     }
 
-    // Optional JSX probe before normal export (Cancel = skip probe & export normally)
-    var defaultVideo = "C:/Users/IIISI/Downloads/maggie masala.mp4";
-    var defaultMogrt = "C:/Program Files (x86)/Common Files/Adobe/CEP/extensions/CapCrush-CEP/assets/modele-1920x1080-texte.mogrt";
-    var probeVideo = window.prompt("Run probe first? Enter video path (Cancel = normal export):", defaultVideo);
-    alert("chlne laga!");
-    if (probeVideo !== null) {
-        alert("probe k ander!");
-        var probeMogrt = window.prompt("MOGRT path:", defaultMogrt);
-        if (probeMogrt === null) return;
-        var probeText = window.prompt("Test caption text:", "hoinh");
-        probeText="helo";
-if (probeVideo !== null) {
-        alert("probe k ander!");
-        var probeMogrt = window.prompt("MOGRT path:", defaultMogrt);
-        if (probeMogrt === null) return;
-        var probeText = window.prompt("Test caption text:", "hoinh");
-        if (probeText === null) return;
-        probeText = "helo";
+    if (btn) btn.disabled = true;
+    if (message) message.textContent = "Preparing selected B-Rolls and emoji PNGs...";
 
-        var extPath = "";
-        var csi = null;
-        var cepEval = null;
+    // Export animation play karein taake user bore na ho
+    if (typeof ccPlayExportAnimation === "function") {
+        ccPlayExportAnimation("Preparing selected B-Rolls and rendering assets...");
+    }
 
-        try {
-            var g = (typeof globalThis !== "undefined")
-                ? globalThis
-                : (typeof global !== "undefined" ? global : window);
-
-            var CSI = (g && g.CSInterface) || (typeof CSInterface !== "undefined" ? CSInterface : null);
-            var SYS = (g && g.SystemPath) || (typeof SystemPath !== "undefined" ? SystemPath : (CSI && CSI.SystemPath));
-
-            if (window.AdobeBridge && window.AdobeBridge.csInterface) {
-                csi = window.AdobeBridge.csInterface;
-            } else if (CSI) {
-                csi = new CSI();
-            }
-
-            if (csi && SYS && SYS.EXTENSION && typeof csi.getSystemPath === "function") {
-                extPath = csi.getSystemPath(SYS.EXTENSION);
-            } else if (window.__adobe_cep__ && typeof window.__adobe_cep__.getSystemPath === "function") {
-                extPath = window.__adobe_cep__.getSystemPath("extension");
-            }
-
-            extPath = decodeURIComponent(String(extPath || "").replace(/^file:\/\/\//, ""));
-            if (!extPath) {
-                throw new Error("CSInterface/SystemPath aur __adobe_cep__ dono nahi mile");
-            }
-        } catch (e) {
-            alert("CSI_ERR: " + (e && e.message ? e.message : e));
-            return;
+    ccPrepareRenderAssets(data, function (done, total) {
+        if (message) message.textContent = "Preparing render assets " + done + " / " + total + "...";
+        if (typeof ccUpdateExportAnimationMessage === "function") {
+            ccUpdateExportAnimationMessage("Preparing render assets " + done + " / " + total + "...");
         }
-
-        if (csi && typeof csi.evalScript === "function") {
-            cepEval = function (code, cb) { csi.evalScript(code, cb); };
-        } else if (window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === "function") {
-            cepEval = function (code, cb) { window.__adobe_cep__.evalScript(code, cb); };
-        }
-
-        if (!cepEval) {
-            message.textContent = "CEP evalScript unavailable (csi is null)";
-            return;
-        }
-
-        var probePath = (extPath + "/jsx/host2.jsx").replace(/\\/g, "/");
-        var probePathLiteral = JSON.stringify(probePath);
-
-        var optsObj = {
-            videoPath: (probeVideo || "").trim(),
-            mogrtPath: (probeMogrt || defaultMogrt).trim(),
-            testText: (probeText || "hoinh").trim(),
-            startSec: 0,
-            durSec: 2
-        };
-        var optsLiteral = JSON.stringify(optsObj);
-
-        btn.disabled = true;
-        message.textContent = "Running JSX probe...";
-
-        var finished = false;
-        var guard = setTimeout(function () {
-            if (finished) return;
-            finished = true;
-            btn.disabled = false;
-            message.textContent = "Probe timeout: evalFile callback nahi aaya";
-            alert("TIMEOUT: $.evalFile ne jawab nahi diya -> " + probePath);
-        }, 5000);
-
-        var loadScript =
-            '(function(){' +
-            '  try {' +
-            '    var f = new File(' + probePathLiteral + ');' +
-            '    if (!f.exists) return "ERR_MISSING:" + f.fsName;' +
-            '    var ok = $.evalFile(f);' +
-            '    var fn = (typeof ccRunMogrtProbe === "function") ? ccRunMogrtProbe : $.global.ccRunMogrtProbe;' +
-            '    return "LOADED:" + (typeof fn) + ":" + String(ok);' +
-            '  } catch (e) {' +
-            '    return "LOAD_ERR:" + e.toString() + " @" + e.line;' +
-            '  }' +
-            '})();';
-
-        cepEval(loadScript, function (loadRes) {
-            if (finished) return;
-            finished = true;
-            clearTimeout(guard);
-
-            prompt("[PROBE_LOAD]", String(loadRes));
-            if (!loadRes || String(loadRes).indexOf("LOADED:function") !== 0) {
-                btn.disabled = false;
-                message.textContent = "Load failed: " + loadRes;
-                return;
-            }
-
-            var runCmd =
-                '(function(){' +
-                '  try {' +
-                '    var fn = (typeof ccRunMogrtProbe === "function") ? ccRunMogrtProbe : $.global.ccRunMogrtProbe;' +
-                '    if (typeof fn !== "function") return "MISSING_PROBE";' +
-                '    var r = fn(' + optsLiteral + ');' +
-                '    return "OK=" + r.ok + " | step=" + r.failedStep + " | line=" + r.line + " | err=" + r.error + " || " + (r.logs || []).join(" || ");' +
-                '  } catch (e) {' +
-                '    return "RUN_ERR:" + e.toString() + " @" + e.line;' +
-                '  }' +
-                '})();';
-
-            cepEval(runCmd, function (res) {
-                btn.disabled = false;
-                prompt("[PROBE_RESULT]", String(res));
-                message.textContent = "Probe finished: " + (res || "no response");
-            });
+        console.log("[CapCrush][exportProject] Asset progress:", done + "/" + total);
+    }).then(function (prepared) {
+        console.log("[CapCrush][exportProject] Assets prepared:", {
+            renderItems: (prepared && prepared.renderItems) ? prepared.renderItems.length : 0
         });
-        return;
-    }
-    btn.disabled = true;
-    message.textContent = "Preparing selected B-Rolls and emoji PNGs...";
 
-    // 🚀 Export animation play karein taake user bore na ho
-    ccPlayExportAnimation("Preparing selected B-Rolls and rendering assets...");
-
-    ccPrepareRenderAssets(data, function(done, total){
-        message.textContent = "Preparing render assets " + done + " / " + total + "...";
-        ccUpdateExportAnimationMessage("Preparing render assets " + done + " / " + total + "...");
-    }).then(function(prepared){
         var saved = CapStorage.writeJSON("capcrush-final.json", prepared);
-        if(!saved.ok) throw new Error("Could not write final JSON.");
+        if (!saved || !saved.ok) {
+            throw new Error("Could not write final JSON.");
+        }
+        console.log("[CapCrush][exportProject] Saved final JSON:", saved.path);
 
-        message.textContent = "Creating " + prepared.renderItems.length + " word item(s) in Premiere...";
-        ccUpdateExportAnimationMessage("Writing " + prepared.renderItems.length + " captions & B-rolls to Premiere timeline...");
+        var totalItems = (prepared && prepared.renderItems) ? prepared.renderItems.length : 0;
+        if (message) message.textContent = "Creating " + totalItems + " word item(s) in Premiere...";
+        if (typeof ccUpdateExportAnimationMessage === "function") {
+            ccUpdateExportAnimationMessage("Writing " + totalItems + " captions & B-rolls to Premiere timeline...");
+        }
 
-        AdobeBridge.sendFinalJSONFile(saved.path, function(result){
-            btn.disabled = false;
-            // 🛑 JSX se termination signal milne par animation rok dein
-            ccStopExportAnimation();
+        AdobeBridge.sendFinalJSONFile(saved.path, function (result) {
+            if (btn) btn.disabled = false;
+            if (typeof ccStopExportAnimation === "function") {
+                ccStopExportAnimation();
+            }
+
+            console.log("[CapCrush][exportProject] AdobeBridge result:", result);
 
             var ok = !!(result && result.ok);
-            if(ok){
-                message.textContent = result.message || ("Created " + (result.created || 0) + " word item(s). Successfully finished!");
+            if (ok) {
+                if (message) {
+                    message.textContent = result.message || ("Created " + (result.created || 0) + " word item(s). Successfully finished!");
+                }
             } else {
                 var detail = (result && (result.error || result.message))
                     || (result && result.errors && result.errors.length ? result.errors[0] : "")
@@ -3339,19 +3233,22 @@ if (probeVideo !== null) {
                 var counts = (result && typeof result.created !== "undefined")
                     ? " (created: " + result.created + ", failed: " + (result.failed || 0) + ")"
                     : "";
-                message.textContent = "ExtendScript export failed" + counts + ": " + detail;
+                if (message) {
+                    message.textContent = "ExtendScript export failed" + counts + ": " + detail;
+                }
+                console.error("[CapCrush][exportProject] ExtendScript failed:", detail, result);
             }
         });
-    }).catch(function(error){
-        btn.disabled = false;
-        // Error ki soorat mein bhi animation hata dein
-        ccStopExportAnimation();
-        message.textContent = "Asset preparation failed: " + (error && error.message || error);
-        console.error("[CapCrush] Asset preparation", error);
+    }).catch(function (error) {
+        if (btn) btn.disabled = false;
+        if (typeof ccStopExportAnimation === "function") {
+            ccStopExportAnimation();
+        }
+        var errMsg = (error && error.message) ? error.message : String(error);
+        if (message) message.textContent = "Asset preparation failed: " + errMsg;
+        console.error("[CapCrush][exportProject] Asset preparation failed:", error);
     });
-}}
-    // ====================================================
-    // PLAYBACK
+}    // PLAYBACK
     // ====================================================
 
     // requestAnimationFrame is needed for smooth live preview; media ontimeupdate
