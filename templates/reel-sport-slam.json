@@ -1,0 +1,88 @@
+{
+  "id": "reel-sport-slam",
+  "name": "Sport Slam",
+  "category": "sport",
+  "previewText": "PLAY TO WIN",
+  "text": {
+    "font": "Poppins-Bold",
+    "size": 113,
+    "color": "#FFFFFF",
+    "tracking": -1
+  },
+  "importantColor": "#B8F434",
+  "importantFont": 125,
+  "animation": {
+    "type": "sport",
+    "fadeDuration": 0.03,
+    "slideDuration": 0.14,
+    "slideX": 90,
+    "slideY": 0,
+    "slideBounce": 22,
+    "zoom": 142,
+    "zoomDuration": 0.18,
+    "zoomBounce": 16,
+    "blur": 0,
+    "blurDuration": 0,
+    "entry": {
+      "unit": "line",
+      "duration": 0.22,
+      "ease": "back.out(2.7)",
+      "from": {
+        "opacity": 0,
+        "x": 60,
+        "scale": 1.52,
+        "rotation": -5
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.16,
+      "ease": "power4.in",
+      "to": {
+        "opacity": 0,
+        "x": -45,
+        "scale": 0.72
+      }
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#101820",
+    "width": 5
+  },
+  "glow": {
+    "enabled": false,
+    "color": "#B8F434",
+    "size": 0,
+    "opacity": 0,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 86,
+    "blur": 12,
+    "distance": 2,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#B8F434"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "WIN"
+}

@@ -1,0 +1,85 @@
+{
+  "id": "reel-documentary-ink",
+  "name": "Documentary Ink",
+  "category": "documentary",
+  "previewText": "FACTS OVER FICTION",
+  "text": {
+    "font": "Georgia",
+    "size": 98,
+    "color": "#F2F0EA",
+    "tracking": 2
+  },
+  "importantColor": "#E4B26B",
+  "importantFont": 106,
+  "animation": {
+    "type": "documentary",
+    "fadeDuration": 0.18,
+    "slideDuration": 0.3,
+    "slideX": 0,
+    "slideY": 48,
+    "slideBounce": 0,
+    "zoom": 100,
+    "zoomDuration": 0,
+    "zoomBounce": 0,
+    "blur": 0,
+    "blurDuration": 0,
+    "entry": {
+      "unit": "line",
+      "duration": 0.38,
+      "ease": "steps(8)",
+      "from": {
+        "opacity": 0,
+        "y": 34
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.25,
+      "ease": "power1.in",
+      "to": {
+        "opacity": 0,
+        "y": -15
+      }
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#202322",
+    "width": 3
+  },
+  "glow": {
+    "enabled": false,
+    "color": "#E4B26B",
+    "size": 0,
+    "opacity": 0,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 86,
+    "blur": 12,
+    "distance": 2,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#E4B26B"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "FACTS"
+}

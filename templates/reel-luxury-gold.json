@@ -1,0 +1,86 @@
+{
+  "id": "reel-luxury-gold",
+  "name": "Luxury Gold",
+  "category": "luxury",
+  "previewText": "EXCELLENCE IS EARNED",
+  "text": {
+    "font": "PressStart2P-Regular",
+    "size": 96,
+    "color": "#F7E8CE",
+    "tracking": 5
+  },
+  "importantColor": "#D8B56B",
+  "importantFont": 103,
+  "animation": {
+    "type": "luxury",
+    "fadeDuration": 0.48,
+    "slideDuration": 0.65,
+    "slideX": -70,
+    "slideY": 0,
+    "slideBounce": 0,
+    "zoom": 105,
+    "zoomDuration": 0.5,
+    "zoomBounce": 0,
+    "blur": 3,
+    "blurDuration": 0.45,
+    "entry": {
+      "unit": "line",
+      "duration": 0.85,
+      "ease": "power3.out",
+      "from": {
+        "opacity": 0,
+        "x": -45,
+        "filter": "blur(2px)"
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.4,
+      "ease": "power2.in",
+      "to": {
+        "opacity": 0,
+        "x": 35
+      }
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#352413",
+    "width": 2
+  },
+  "glow": {
+    "enabled": false,
+    "color": "#D8B56B",
+    "size": 0,
+    "opacity": 0,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 82,
+    "blur": 17,
+    "distance": 2,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#D8B56B"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "EXCELLENCE"
+}

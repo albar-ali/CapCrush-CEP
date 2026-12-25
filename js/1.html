@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --bg-dark: #18181b;
+    --card-bg: #222227;
+    --border: #333338;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --text-primary: #f4f4f5;
+    --text-secondary: #a1a1aa;
+    --input-bg: #141417;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg-dark); color: var(--text-primary); padding: 16px; font-size: 13px; }
+
+  /* Top Control Bar */
+  .action-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+
+  }
+
+  .select-input, .text-input {
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    padding: 7px 10px;
+    border-radius: 6px;
+    outline: none;
+    font-size: 13px;
+    width: 100%;
+    transition: border 0.2s;
+  }
+
+  .select-input:focus, .text-input:focus {
+    border-color: var(--accent);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 7px 16px;
+    border-radius: 6px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  .status-text {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+  }
+
+  /* Settings Card */
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: 0.3px;
+  }
+
+  /* Inline Toggle Switch */
+  .toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .toggle-label input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  /* Form Layout Grid */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .form-group.full-width {
+    margin-bottom: 12px;
+  }
+
+  label {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+</style>
+</head>
+<body>
+
+
+  <!-- 2. B-Roll Settings Box -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">B-Roll Settings</span>
+      <label class="toggle-label">
+        <input type="checkbox" id="ccBrollEnabled" checked>
+        <span>Enable B-Roll</span>
+      </label>
+    </div>
+
+    <!-- Row 1: Type & Image Type -->
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Media Type</label>
+        <select class="ccBrollMode">
+          <option>Video</option>
+          <option selected>Image</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Asset Filter</label>
+        <select class="select-input">
+          <option>All</option>
+          <option>Photo</option>
+          <option>Illustration</option>
+        </select>
+      </div>
+    </div>
+
+   
+
+    <!-- Row 3: Count & Orientation -->
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Results Count</label>
+        <input type="number" class="text-input" value="3" min="1" max="10">
+      </div>
+
+      <div class="form-group">
+        <label>Orientation</label>
+        <select class="select-input">
+          <option>Vertical (9:16)</option>
+          <option>Horizontal (16:9)</option>
+          <option selected>Any</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <!-- 1. Top Action Row -->
+  <div class="action-bar">
+    <select class="select-input" style="max-width: 180px;">
+      <option value="en">English</option>
+      <option value="ur">Urdu</option>
+    </select>
+    <button class="btn-primary" id="btnTranscribe">Transcribe</button>
+  </div>
+
+  <div class="status-text">Transcription received. B-Roll results: 1</div>
+
+
+</body>
+</html>

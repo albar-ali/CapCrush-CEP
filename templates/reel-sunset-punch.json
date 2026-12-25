@@ -1,0 +1,88 @@
+f{
+  "id": "reel-sunset-punch",
+  "name": "Sunset Punch",
+  "category": "sunset",
+  "previewText": "CHASE YOUR DREAMS",
+  "text": {
+    "font": "Poppins-Bold",
+    "size": 103,
+    "color": "#FFF5E8",
+    "tracking": 0
+  },
+  "importantColor": "#FFBF5E",
+  "importantFont": 112,
+  "animation": {
+    "type": "sunset",
+    "fadeDuration": 0.1,
+    "slideDuration": 0.24,
+    "slideX": 0,
+    "slideY": 65,
+    "slideBounce": 12,
+    "zoom": 75,
+    "zoomDuration": 0.23,
+    "zoomBounce": 20,
+    "blur": 2,
+    "blurDuration": 0.1,
+    "entry": {
+      "unit": "line",
+      "duration": 0.34,
+      "ease": "back.out(2.6)",
+      "from": {
+        "opacity": 0,
+        "y": 42,
+        "scale": 0.73,
+        "rotation": 3
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.21,
+      "ease": "power3.in",
+      "to": {
+        "opacity": 0,
+        "y": -22,
+        "rotation": -3
+      }
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#5A2633",
+    "width": 4
+  },
+  "glow": {
+    "enabled": false,
+    "color": "#FFBF5E",
+    "size": 0,
+    "opacity": 0,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#24151E",
+    "opacity": 85,
+    "blur": 14,
+    "distance": 3,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#FFBF5E"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "DREAMS"
+}

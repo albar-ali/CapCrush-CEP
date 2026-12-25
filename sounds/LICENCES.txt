@@ -1,0 +1,53 @@
+SUBKICK CAPTION - BUILT-IN SOUNDS: ORIGIN & LICENCE / SONS LIVRES : ORIGINE & LICENCE
+====================================================================================
+
+1) Original Subkick Caption sounds / Sons originaux Subkick Caption
+-------------------------------------------------------------------
+  Bubble_Ding_1..3, Bubble_Glitch_1, Bubble_Pop_1..6 and 8..10, Ding_1,
+  Phone_Typing_1..6, Text_Woosh_1..4, Typer_1..4, Woosh_1
+
+  EN  Created and reworked by Subkick Caption (2026). Bundled with the plugin:
+      you can use them freely in the videos you make with Subkick Caption.
+  FR  Créés et retravaillés par Subkick Caption (2026). Livrés avec le plugin :
+      tu peux les utiliser librement dans les vidéos que tu montes avec Subkick Caption.
+
+2) Sounds from free libraries / Sons issus de banques libres
+-------------------------------------------------------------
+  EN  Each file added from a free library is listed here with its source URL and licence.
+  FR  Chaque fichier ajouté depuis une banque libre est listé ici avec son URL source et sa licence.
+
+
+
+  --- Added 2026-09-06 (all CC0 / public domain: no attribution required, redistribution allowed) ---
+
+  From BigSoundBank (https://bigsoundbank.com — CC0, licence page https://bigsoundbank.com/licenses.html), trimmed & normalised:
+    Punch_1.wav        <- Punch #5        https://bigsoundbank.com/punch-5-s2460.html
+    Punch_2.wav        <- Punch #8        https://bigsoundbank.com/punch-8-s2463.html
+    Typewriter_1.wav   <- Typewriter, Key https://bigsoundbank.com/typewriter-key-s2842.html
+    Typewriter_2.wav   <- Typewriter, space https://bigsoundbank.com/typewriter-space-s2843.html
+    Boing_1.wav        <- Boing cartoon #4 https://bigsoundbank.com/sound-2280-boing-cartoon-4.html
+    Boing_2.wav        <- Boing cartoon #8 https://bigsoundbank.com/detail-2284-boing-cartoon-8.html
+    Camera_1.wav       <- Triggering camera https://bigsoundbank.com/triggering-camera-s0307.html
+    Camera_2.wav       <- Two triggers camera https://bigsoundbank.com/two-triggers-camera-s0308.html
+    Page_Turn_1.wav    <- Turned page     https://bigsoundbank.com/turned-page-s0164.html
+    Page_Turn_2.wav    <- Pages that turn #6 https://bigsoundbank.com/pages-that-turn-6-s2213.html
+    Mouth_Pop_1..4.wav <- Bubbles Burst (mouth) https://bigsoundbank.com/bubbles-burst-s1074.html (4 single pops cut out)
+    Vinyl_1.wav        <- Vinyl Scratch #4 https://bigsoundbank.com/sound-2861-vinyl-scratch-4.html
+    Vinyl_2.wav        <- Vinyl Scratch #6 https://bigsoundbank.com/vinyl-scratch-6-s2863.html
+    Vinyl_3.wav        <- Vinyl Scratch #13 https://bigsoundbank.com/vinyl-scratch-13-s2870.html
+    Marker_1..2.wav    <- Whiteboard marker https://bigsoundbank.com/whiteboard-marker-s0807.html (2 squeaks cut out)
+
+  From Kenney (https://kenney.nl — CC0, License.txt in each pack), converted OGG -> WAV 48 kHz, trimmed & normalised:
+    Interface Sounds pack (https://kenney.nl/assets/interface-sounds):
+      Click_1.wav <- click_001 · Click_2.wav <- toggle_001 · Click_3.wav <- drop_001
+      Switch_1.wav <- switch_001 · Switch_2.wav <- switch_003 · Confirm_1.wav <- confirmation_001
+    Impact Sounds pack (https://kenney.nl/assets/impact-sounds):
+      Thud_1.wav <- impactPunch_medium_000 · Thud_2.wav <- impactPunch_medium_001 · Thud_3.wav <- impactPunch_heavy_000
+      Wood_1.wav <- impactWood_medium_000 · Wood_2.wav <- impactWood_heavy_000 · Bell_1.wav <- impactBell_heavy_000
+    Digital Audio pack (https://kenney.nl/assets/digital-audio):
+      Blip_1..5.wav <- pepSound1..5 · Tone_1.wav <- tone1 · Tone_2.wav <- twoTone1 · Zap_1.wav <- zap1
+
+  From OpenGameArt — "The Essential Retro Video Game Sound Effects Collection [512 sounds]" by Juhani Junkala
+  (https://opengameart.org/content/512-sound-effects-8-bit-style — CC0), resampled 48 kHz, trimmed & normalised:
+    Coin_1.wav <- sfx_coin_single1 · Coin_2.wav <- sfx_coin_single2 · Retro_Blip_1.wav <- sfx_sounds_Blip2
+    Retro_Select_1.wav <- sfx_menu_select1 · Retro_Button_1.wav <- sfx_sounds_button6

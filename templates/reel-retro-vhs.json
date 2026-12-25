@@ -1,0 +1,102 @@
+{
+  "id": "reel-retro-vhs",
+  "name": "Retro VHS",
+  "category": "retro",
+  "previewText": "REWIND THE MOMENT",
+  "text": {
+    "font": "Consolas",
+    "size": 98,
+    "color": "#FBE4D2",
+    "tracking": 1
+  },
+  "importantColor": "#FF8068",
+  "importantFont": 104,
+  "animation": {
+    "type": "retro",
+    "fadeDuration": 0.12,
+    "slideDuration": 0.14,
+    "slideX": -45,
+    "slideY": 0,
+    "slideBounce": 0,
+    "zoom": 100,
+    "zoomDuration": 0,
+    "zoomBounce": 0,
+    "blur": 6,
+    "blurDuration": 0.1,
+    "entry": {
+      "unit": "line",
+      "duration": 0.35,
+      "ease": "steps(12)",
+      "from": {
+        "opacity": 0,
+        "x": -28,
+        "skewX": -12,
+        "filter": "blur(5px)"
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.17,
+      "ease": "steps(6)",
+      "to": {
+        "opacity": 0,
+        "x": 25,
+        "skewX": 12
+      }
+    },
+    "loop": {
+      "property": "x",
+      "values": [
+        0,
+        2,
+        -2,
+        1,
+        0
+      ],
+      "duration": 0.7,
+      "repeat": -1,
+      "ease": "steps(5)",
+      "unit": "line"
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#44233C",
+    "width": 3
+  },
+  "glow": {
+    "enabled": true,
+    "color": "#F17B9D",
+    "size": 9,
+    "opacity": 36,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 86,
+    "blur": 12,
+    "distance": 2,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#FF8068"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "REWIND"
+}

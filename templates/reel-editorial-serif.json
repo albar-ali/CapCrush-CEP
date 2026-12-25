@@ -1,0 +1,85 @@
+{
+  "id": "reel-editorial-serif",
+  "name": "Editorial Serif",
+  "category": "editorial",
+  "previewText": "THE STORY BEGINS",
+  "text": {
+    "font": "Georgia",
+    "size": 96,
+    "color": "#FAF8F3",
+    "tracking": 4
+  },
+  "importantColor": "#C8D7C4",
+  "importantFont": 101,
+  "animation": {
+    "type": "editorial",
+    "fadeDuration": 0.4,
+    "slideDuration": 0.55,
+    "slideX": 75,
+    "slideY": 0,
+    "slideBounce": 0,
+    "zoom": 100,
+    "zoomDuration": 0,
+    "zoomBounce": 0,
+    "blur": 0,
+    "blurDuration": 0,
+    "entry": {
+      "unit": "line",
+      "duration": 0.68,
+      "ease": "power3.out",
+      "from": {
+        "opacity": 0,
+        "x": 45
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.34,
+      "ease": "power2.in",
+      "to": {
+        "opacity": 0,
+        "x": -18
+      }
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#222C2B",
+    "width": 2
+  },
+  "glow": {
+    "enabled": false,
+    "color": "#C8D7C4",
+    "size": 0,
+    "opacity": 0,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 86,
+    "blur": 12,
+    "distance": 2,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#C8D7C4"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "STORY"
+}

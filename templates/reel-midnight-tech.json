@@ -1,0 +1,104 @@
+{
+  "id": "reel-midnight-tech",
+  "name": "Midnight Tech",
+  "category": "tech",
+  "previewText": "THE FUTURE STARTS HERE",
+  "text": {
+    "font": "Consolas",
+    "size": 98,
+    "color": "#EAF7FF",
+    "tracking": 1
+  },
+  "importantColor": "#74E8DC",
+  "importantFont": 106,
+  "animation": {
+    "type": "tech",
+    "fadeDuration": 0.12,
+    "slideDuration": 0.26,
+    "slideX": 65,
+    "slideY": -24,
+    "slideBounce": 0,
+    "zoom": 108,
+    "zoomDuration": 0.27,
+    "zoomBounce": 0,
+    "blur": 8,
+    "blurDuration": 0.21,
+    "entry": {
+      "unit": "line",
+      "duration": 0.45,
+      "ease": "expo.out",
+      "from": {
+        "opacity": 0,
+        "x": 35,
+        "y": -14,
+        "scale": 1.08,
+        "skewX": 8,
+        "filter": "blur(6px)"
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.24,
+      "ease": "expo.in",
+      "to": {
+        "opacity": 0,
+        "x": -20,
+        "skewX": -7
+      }
+    },
+    "loop": {
+      "property": "opacity",
+      "values": [
+        1,
+        0.9,
+        1,
+        0.96,
+        1
+      ],
+      "duration": 1.9,
+      "repeat": -1,
+      "ease": "sine.inOut",
+      "unit": "line"
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#103044",
+    "width": 3
+  },
+  "glow": {
+    "enabled": true,
+    "color": "#3CE8DE",
+    "size": 12,
+    "opacity": 44,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 86,
+    "blur": 12,
+    "distance": 2,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#74E8DC"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "FUTURE"
+}

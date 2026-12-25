@@ -1,0 +1,102 @@
+{
+  "id": "reel-electric-lime",
+  "name": "Electric Lime",
+  "category": "electric",
+  "previewText": "DO THE IMPOSSIBLE",
+  "text": {
+    "font": "Poppins-Bold",
+    "size": 105,
+    "color": "#F6FFF1",
+    "tracking": 0
+  },
+  "importantColor": "#BBFA43",
+  "importantFont": 116,
+  "animation": {
+    "type": "electric",
+    "fadeDuration": 0.05,
+    "slideDuration": 0.17,
+    "slideX": -90,
+    "slideY": 0,
+    "slideBounce": 10,
+    "zoom": 132,
+    "zoomDuration": 0.21,
+    "zoomBounce": 11,
+    "blur": 0,
+    "blurDuration": 0,
+    "entry": {
+      "unit": "line",
+      "duration": 0.28,
+      "ease": "power4.out",
+      "from": {
+        "opacity": 0,
+        "x": -50,
+        "scale": 1.32,
+        "skewX": -13
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.17,
+      "ease": "power4.in",
+      "to": {
+        "opacity": 0,
+        "x": 35,
+        "skewX": 10
+      }
+    },
+    "loop": {
+      "property": "skewX",
+      "values": [
+        0,
+        2,
+        0,
+        -2,
+        0
+      ],
+      "duration": 1.3,
+      "repeat": -1,
+      "ease": "sine.inOut",
+      "unit": "line"
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#142A21",
+    "width": 4
+  },
+  "glow": {
+    "enabled": false,
+    "color": "#BBFA43",
+    "size": 0,
+    "opacity": 0,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 86,
+    "blur": 12,
+    "distance": 2,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#BBFA43"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "IMPOSSIBLE"
+}

@@ -1,0 +1,40 @@
+{
+  "id": "golden-rise",
+  "name": "Golden Rise",
+  "previewHighlightWord": "WORLD",
+  "importantColor": "#FFCC32",
+  "text": {
+    "font": "Poppins-Bold",
+    "size": 100,
+    "color": "#FFFFFF",
+    "tracking": 0
+  },
+  "glow": {
+    "enabled": false,
+    "color": "#FFCC32",
+    "opacity": 0,
+    "size": 0,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 75,
+    "angle": 135,
+    "distance": 5,
+    "blur": 28,
+    "spread": 14
+  },
+  "animation": {
+    "fadeDuration": 0.48,
+    "slideX": 0,
+    "slideY": 58,
+    "slideDuration": 0.58,
+    "slideBounce": 0,
+    "zoom": 0,
+    "zoomDuration": 0,
+    "zoomBounce": 0,
+    "blur": 0,
+    "blurDuration": 0
+  }
+}

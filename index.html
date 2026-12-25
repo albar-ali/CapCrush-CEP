@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>CapCrush</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  :root {
+    --bg-dark: #121316;
+    --card-bg: #1a1c23;
+    --accent: hsl(307, 60%, 80%);
+    --text-main: #f1f2f6;
+    --text-muted: #8a8d93;
+    --border-color: #2b2e35;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  .topbar {
+    height: 60px;
+    background: var(--bg-dark);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    position: relative;
+    padding: 0 24px;
+  }
+
+  /* Left Brand */
+  .brand {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: var(--text-main);
+    z-index: 2;
+  }
+
+  /* Exactly Centered Stepper */
+  .stepper {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    z-index: 1;
+  }
+
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: all 0.2s ease;
+  }
+
+  .step-item.active {
+    color: var(--text-main);
+  }
+
+  /* Sleek Compact Diamond */
+  .diamond {
+    width: 20px;
+    height: 20px;
+    background: var(--card-bg);
+    border: 1.5px solid var(--border-color);
+    transform: rotate(45deg);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.25s ease;
+  }
+
+  .diamond-text {
+    transform: rotate(-45deg);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  /* Active Glowing State */
+  .step-item.active .diamond {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 10px hsl(307, 60%, 80%);
+    color: #fff;
+  }
+
+  .step-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+
+  /* Sleek Line Divider */
+  .step-divider {
+    width: 28px;
+    height: 1px;
+    background: var(--border-color);
+  }
+</style>
+
+<div id="app">
+  <header class="topbar">
+    <div class="brand">CapCrush</div>
+
+    <!-- Screen ke theek center mein stepper -->
+    <nav class="stepper">
+      <!-- Step 1 -->
+      <div class="step-item active" id="D1">
+        <div class="diamond">
+          <span class="diamond-text">1</span>
+        </div>
+        <span class="step-title">Template</span>
+      </div>
+
+      <div class="step-divider"></div>
+
+      <!-- Step 2 -->
+      <div class="step-item" id="D2">
+        <div class="diamond">
+          <span class="diamond-text">2</span>
+        </div>
+        <span class="step-title">Captions</span>
+      </div>
+
+      <div class="step-divider"></div>
+
+      <!-- Step 3 -->
+      <div class="step-item" id="D3">
+        <div class="diamond">
+          <span class="diamond-text">3</span>
+        </div>
+        <span class="step-title">Review</span>
+      </div>
+    </nav>
+  </header>
+
+
+    <main class="app-main">
+        <section id="pageTemplates" class="page active">
+            <div class="page-head"><div><h1>Choose Template</h1><p>Select one subtitle style before adding text.</p></div></div>
+            <div class="template-toolbar">
+                <div class="search-wrap"><input id="templateSearch" type="text" placeholder="Search templates..."><button id="templateSearchBtn" class="btn secondary">Search</button></div>
+                <button id="customizeBtn" class="btn ghost">Customize</button>
+            </div>
+            <div id="templateGrid" class="template-grid"></div>
+            <div id="templateEmpty" class="empty-state hidden">No template found.</div>
+            <div class="page-actions right"><button id="templateNextBtn" class="btn primary" disabled>Next</button></div>
+        </section>
+
+        <section id="pageText" class="page">
+            <div class="page-head">
+                <div><h1>Add Text</h1><p>AI, SRT and manual input all become the same caption list.</p></div>
+                <button id="addTextBtn" class="btn primary">+ Add Text</button>
+            </div>
+
+            <div id="textSourcePanel" class="source-panel hidden">
+                <div class="tabs">
+                    <button class="tab active" data-tab="ai">AI Transcription</button>
+                    <button class="tab" data-tab="file">Use File</button>
+                    <button class="tab" data-tab="manual">Manual</button>
+                </div>
+
+                <div id="tabAi" class="tab-panel active">
+                    <label class="field ai-language-field">
+                        <span>Language</span>
+                        <select id="aiLanguage">
+                            <option value="auto">Auto Detect</option>
+                            <option value="ur">Urdu</option>
+                            <option value="en">English</option>
+                            <option value="hi">Hindi</option>
+                            <option value="pa">Punjabi</option>
+			    <option value="ur,roman">roman urdu</option>
+			    <option value="ur,roman">Hinglish</option>
+                        </select>
+                    </label>
+                    <button id="transcribeBtn" class="btn primary">Transcribe</button>
+                    <div id="aiStatus" class="status-line">Audio will be read from Premiere A1/V1 automatically.</div>
+                </div>
+
+                <div id="tabFile" class="tab-panel">
+                    <div id="srtDrop" class="drop-zone">
+                        <strong>Drop .srt file here</strong><span>or click to choose file</span>
+                        <input id="srtInput" type="file" accept=".srt,text/plain" hidden>
+                    </div>
+                </div>
+
+                <div id="tabManual" class="tab-panel">
+                    <button id="manualAddBtn" class="btn primary">+ Add Caption</button>
+                    <div class="status-line">Add a caption, then edit its start, text, end and Important checkbox below.</div>
+                </div>
+            </div>
+
+            <div class="caption-timing-toolbar">
+                <button id="textAudioPlay" class="btn secondary" title="Play/Pause audio (Space)">▶ Play</button>
+                <span id="textAudioClock" class="caption-timing-clock">00:00.000 / 00:00.000</span>
+                <input type="range" id="textAudioSeek" min="0" max="30" step="0.01" value="0" aria-label="Audio timeline position">
+                <span id="textAudioStatus" class="caption-audio-status">Audio preview from Premiere A1 / V1</span>
+                <audio id="textAudioElement" preload="metadata"></audio>
+            </div>
+            <div id="textNowPlaying" class="caption-playing-text">Press Space to play. Current caption will highlight automatically.</div>
+            <div class="caption-list-head"><span>Start</span><span>Text</span><span>End</span><span>Important</span><span></span></div>
+            <div id="captionList" class="caption-list"></div>
+            <div id="captionEmpty" class="empty-state">No captions yet. Click Add Text.</div>
+
+            <div class="page-actions split"><button id="textBackBtn" class="btn secondary">Back</button><button id="textNextBtn" class="btn primary" disabled>Next</button></div>
+        </section>
+
+        <section id="pageEditor" class="page">
+            <div class="editor-head">
+                <div><h1>Final Editor</h1><div id="sequenceStatus" class="status-line">Reading V1 / A1 from active Premiere sequence...</div></div>
+                <div class="editor-controls">
+                    <div class="segmented"><button id="lineModeBtn" class="segment active">Line by Line</button><button id="wordModeBtn" class="segment">Word by Word</button></div>
+                    <button id="exportBtn" class="btn primary">Export</button>
+                </div>
+            </div>
+
+            <div id="editorWorkspace" class="editor-workspace">
+            <div class="preview-shell">
+                <div id="videoStage" class="video-stage">
+                    <video id="videoPreview" preload="metadata"></video>
+                    <audio id="audioPreview" preload="metadata"></audio>
+                    <div id="videoPlaceholder" class="video-placeholder"><strong>Premiere V1 Preview</strong><span id="previewHint">Waiting for V1 / A1 media...</span></div>
+                    <div id="captionOverlay" class="caption-overlay"></div>
+                </div>
+                <div class="transport"><button id="playBtn" class="icon-btn">▶</button><span id="currentTimeLabel">00:00.000</span><span class="transport-sep">/</span><span id="durationLabel">00:00.000</span></div>
+            </div>
+
+            <aside id="wordEditorDock" class="word-editor-dock"></aside>
+            </div>
+
+            <div class="timeline-shell">
+                <div class="timeline-label">TEXT</div>
+                <div id="captionTrackViewport" class="track-viewport caption-track"><div id="captionTrack" class="track-content"></div></div>
+                <div class="timeline-label">TIME</div>
+                <div id="rulerViewport" class="track-viewport ruler-track"><div id="ruler" class="track-content"></div><div id="playhead" class="playhead"></div></div>
+            </div>
+
+            <div class="page-actions split editor-bottom"><button id="editorBackBtn" class="btn secondary">Back</button><div id="editorMessage" class="status-line"></div></div>
+        </section>
+    </main>
+</div>
+
+<script src="js/state.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/license.js"></script>
+<script src="js/adobeBridge.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/fonts.js"></script>
+<script src="js/page1.js"></script>
+<script src="js/page2.js"></script>
+<script src="js/page3.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

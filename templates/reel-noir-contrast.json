@@ -1,0 +1,87 @@
+{
+  "id": "reel-noir-contrast",
+  "name": "Noir Contrast",
+  "category": "noir",
+  "previewText": "SILENCE SPEAKS LOUDER",
+  "text": {
+    "font": "Poppins-Bold",
+    "size": 102,
+    "color": "#FAF6F0",
+    "tracking": 1
+  },
+  "importantColor": "#E6D3B7",
+  "importantFont": 108,
+  "animation": {
+    "type": "noir",
+    "fadeDuration": 0.22,
+    "slideDuration": 0.42,
+    "slideX": -100,
+    "slideY": 0,
+    "slideBounce": 0,
+    "zoom": 100,
+    "zoomDuration": 0,
+    "zoomBounce": 0,
+    "blur": 0,
+    "blurDuration": 0,
+    "entry": {
+      "unit": "line",
+      "duration": 0.53,
+      "ease": "power4.out",
+      "from": {
+        "opacity": 0,
+        "x": -70,
+        "skewX": -7
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.27,
+      "ease": "power3.in",
+      "to": {
+        "opacity": 0,
+        "x": 70,
+        "skewX": 6
+      }
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#111111",
+    "width": 4
+  },
+  "glow": {
+    "enabled": false,
+    "color": "#E6D3B7",
+    "size": 0,
+    "opacity": 0,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 86,
+    "blur": 12,
+    "distance": 2,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#E6D3B7"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "SILENCE"
+}

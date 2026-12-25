@@ -1,0 +1,88 @@
+{
+  "id": "reel-ice-blue",
+  "name": "Ice Blue",
+  "category": "ice",
+  "previewText": "STAY COOL UNDER PRESSURE",
+  "text": {
+    "font": "Poppins-Bold",
+    "size": 99,
+    "color": "#EAFBFF",
+    "tracking": 0
+  },
+  "importantColor": "#67D6FF",
+  "importantFont": 108,
+  "animation": {
+    "type": "ice",
+    "fadeDuration": 0.38,
+    "slideDuration": 0.48,
+    "slideX": 0,
+    "slideY": -60,
+    "slideBounce": 0,
+    "zoom": 118,
+    "zoomDuration": 0.42,
+    "zoomBounce": 0,
+    "blur": 14,
+    "blurDuration": 0.42,
+    "entry": {
+      "unit": "line",
+      "duration": 0.58,
+      "ease": "power3.out",
+      "from": {
+        "opacity": 0,
+        "y": -32,
+        "scale": 1.18,
+        "filter": "blur(10px)"
+      },
+      "to": {
+        "opacity": 1,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "rotation": 0,
+        "skewX": 0,
+        "filter": "blur(0px)"
+      }
+    },
+    "exit": {
+      "duration": 0.4,
+      "ease": "power1.in",
+      "to": {
+        "opacity": 0,
+        "y": 18,
+        "filter": "blur(7px)"
+      }
+    }
+  },
+  "stroke": {
+    "enabled": true,
+    "color": "#173A59",
+    "width": 3
+  },
+  "glow": {
+    "enabled": true,
+    "color": "#8DE9FF",
+    "size": 11,
+    "opacity": 35,
+    "spread": 0
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "opacity": 86,
+    "blur": 12,
+    "distance": 2,
+    "angle": 90,
+    "spread": 0
+  },
+  "defaults": {
+    "displayMode": "line-highlight",
+    "highlightColor": "#67D6FF"
+  },
+  "layout": {
+    "x": 0.5,
+    "y": 0.82,
+    "maxWidth": 0.9,
+    "safeMargins": 0.06
+  },
+  "previewHighlight": "COOL"
+}
