@@ -1,4 +1,4 @@
-﻿#include "json2.js"
+﻿//#include "json2.js"
 var CAPCRUSH_PREVIEW_PRESET="";
 var CAPCRUSH_MOGRT_PATH = "C:\\Program Files (x86)\\Common Files\\Adobe\\CEP\\extensions\\CapCrush-CEP\\assets\\modele-1920x1080-texte.mogrt";
 // Page3 CEP JavaScript prepares B-Roll media and emoji PNGs before sending JSON.
@@ -1087,317 +1087,471 @@ function capCrushUniqueBackgroundItems(items){
     }
     return out;
 }
+function ccKeys(obj) {
+    var out = [];
+    if (!obj || typeof obj !== "object") return out;
+    for (var k in obj) {
+        if (obj.hasOwnProperty(k)) out.push(k);
+    }
+    return out;
+}
 
-function addCaptions(inputList,template,data){
-    try{
-        var seq=app.project&&app.project.activeSequence;
-        if(!seq)return {ok:false,error:"No active sequence."};
-        if(!inputList||!inputList.length)return {ok:false,error:"No word render items in final JSON."};
-        template=template||{};data=data||{};
-        var chosenMogrt=capCrushPickMogrt(template,seq);
-        if(!new File(chosenMogrt.path).exists)return {ok:false,error:"TEXT MOGRT missing: "+chosenMogrt.path};
-        var brollPlan=capCrushActiveBrolls(data);
-        var background=template.background||{};
-        var backgroundOn=(background.mode==="solid"||(!background.mode&&background.enabled===true))&&background.enabled!==false;
-        var fondMogrt=backgroundOn?capCrushPickNamedMogrt("fond",seq,template):null;
+function addCaptions(inputList, template, data) {
+    var ccStage = "INIT";
+    var exportStartMs = (new Date()).getTime();
+    var notes = [];
+    var errors = [];
+    var created = 0, failed = 0, brollCreated = 0, bgCreated = 0, emojiCreated = 0;
+    var sfxContext = null;
+    var total = 0;
+
+    function ccLogSafe(msg, level) {
+        try {
+            if (typeof log === "function") {
+                log(msg, level || "INFO");
+            } else if (typeof cclog === "function") {
+                cclog("[" + (level || "INFO") + "] " + msg);
+            }
+        } catch (eLog) {}
+        try {
+            if (typeof $.writeln === "function") {
+                $.writeln("[CapCrush][" + (level || "INFO") + "] " + msg);
+            }
+        } catch (eWr) {}
+    }
+
+    // Estimate an ink box only if page3 did not supply its exact dimensions.
+    function capCrushApproxInkShape(txt) {
+        txt = String(txt || "");
+        if (/[^\x00-\x7F]/.test(txt)) return { rise: 0.72, descend: 0 };
+        var rise = /[A-Z0-9]/.test(txt) ? 0.73 :
+                 /[bdfhklt]/.test(txt) ? 0.72 :
+                 /[ij]/.test(txt) ? 0.68 : 0.53;
+        var descend = /[gjpqyQ]/.test(txt) ? 0.22 : 0;
+        return { rise: rise, descend: descend };
+    }
+
+    // Get each word's visible glyph height in MOGRT design pixels.
+    function capCrushWordInkHeight(item, defaultSize) {
+        var style = item && item.style ? item.style : {};
+        var designFontSize = Math.max(1, capCrushNum(style.size, defaultSize));
+        var m = item && item.inkMetrics ? item.inkMetrics : null;
+        var measureFontSize = m ? capCrushNum(m.fontSizePx, 0) : 0;
+        var scale = measureFontSize > 0 ? designFontSize / measureFontSize : 1;
+        var h = NaN, source = "";
+        if (m) {
+            var keys = ["inkHeightPx", "glyphHeightPx", "actualBoundingBoxHeight", "heightPx"];
+            for (var k = 0; k < keys.length; k++) {
+                var v = capCrushNum(m[keys[k]], NaN);
+                if (isFinite(v) && v > 0) { h = v; source = keys[k]; break; }
+            }
+            if (!isFinite(h)) {
+                var a = capCrushNum(m.ascentPx, capCrushNum(m.actualBoundingBoxAscent, NaN));
+                var d = capCrushNum(m.descentPx, capCrushNum(m.actualBoundingBoxDescent, NaN));
+                if (isFinite(a) && isFinite(d) && a >= 0 && d >= 0) {
+                    h = a + d; source = "ascent+descent";
+                }
+            }
+            if (isFinite(h)) return { height: h * scale, source: source };
+
+            var above = capCrushNum(m.aboveBaselinePx, NaN);
+            if (isFinite(above)) {
+                var shape = capCrushApproxInkShape(item.text);
+                var estimate = 2 * (shape.rise * designFontSize - above * scale);
+                estimate = capCrushClamp(estimate, designFontSize * 0.3, designFontSize * 1.5);
+                return { height: estimate, source: "aboveBaselinePx+approxAscent" };
+            }
+        }
+
+        var approx = capCrushApproxInkShape(item && item.text);
+        return { height: designFontSize * (approx.rise + approx.descend), source: "font-shape-fallback" };
+    }
+
+    try {
+        ccStage = "VALIDATE_SEQ_AND_INPUT";
+        var seq = app.project && app.project.activeSequence;
+        if (!seq) {
+            ccLogSafe("addCaptions aborted: No active sequence.", "ERROR");
+            return { ok: false, error: "No active sequence." };
+        }
+        if (!inputList || !inputList.length) {
+            ccLogSafe("addCaptions aborted: No word render items in final JSON.", "ERROR");
+            return { ok: false, error: "No word render items in final JSON." };
+        }
+
+        template = template || {};
+        data = data || {};
+
+        ccStage = "PICK_MOGRTS";
+        var chosenMogrt = capCrushPickMogrt(template, seq);
+        ccLogSafe("PICK_TEXT_MOGRT | path=" + (chosenMogrt && chosenMogrt.path) +
+            " size=" + (chosenMogrt && chosenMogrt.width) + "x" + (chosenMogrt && chosenMogrt.height), "INFO");
+        if (!chosenMogrt || !new File(chosenMogrt.path).exists) {
+            var missingTextErr = "TEXT MOGRT missing: " + (chosenMogrt && chosenMogrt.path);
+            ccLogSafe(missingTextErr, "ERROR");
+            return { ok: false, error: missingTextErr };
+        }
+
+        var brollPlan = capCrushActiveBrolls(data);
+        ccLogSafe("BROLL_PLAN | slots=" + (brollPlan && brollPlan.slots) +
+            " items=" + (brollPlan && brollPlan.items ? brollPlan.items.length : 0), "INFO");
+
+        var background = template.background || {};
+        var backgroundOn = (background.mode === "solid" || (!background.mode && background.enabled === true)) && background.enabled !== false;
+        var fondMogrt = backgroundOn ? capCrushPickNamedMogrt("fond", seq, template) : null;
+        ccLogSafe("BACKGROUND_PLAN | enabled=" + backgroundOn +
+            " fondPath=" + (fondMogrt ? fondMogrt.path : "none"), "INFO");
+
         // One template-level decision for the entire export. Do not switch MOGRT
         // per word based on color1/color2: mixed TEXT/DEGRADE anchors break spacing.
-        var useDegrade=(template.gradient===true);
-        var maxWordIndex=0,hasHighlight=false;
-        for(var j=0;j<inputList.length;j++){
-            var raw=inputList[j]||{},wi=parseInt(raw.wordIndex,10);if(isNaN(wi)||wi<0)wi=0;
-            if(wi>maxWordIndex)maxWordIndex=wi;
-            if(raw.layer==="highlight")hasHighlight=true;
+        var useDegrade = (template.gradient === true);
+        var maxWordIndex = 0, hasHighlight = false;
+        for (var j = 0; j < inputList.length; j++) {
+            var raw = inputList[j] || {}, wi = parseInt(raw.wordIndex, 10);
+            if (isNaN(wi) || wi < 0) wi = 0;
+            if (wi > maxWordIndex) maxWordIndex = wi;
+            if (raw.layer === "highlight") hasHighlight = true;
         }
-        var gradientMogrt=useDegrade?capCrushPickNamedMogrt("degrade",seq,template):null;
-        if(useDegrade&&!gradientMogrt)return {ok:false,error:"Template gradient=true but DEGRADE MOGRT missing. Set template.gradientMogrtPath or add modele-WxH-degrade.mogrt."};
-        if(backgroundOn&&!fondMogrt)return {ok:false,error:"Background enabled but FOND MOGRT missing. Set template.backgroundMogrtPath or add modele-WxH-fond.mogrt."};
-        var prepared=capCrushPrepareMedia(data,brollPlan,inputList,chosenMogrt);
-        var notes=prepared.errors||[];
-        for(j=0;j<notes.length;j++)log("MEDIA_PREPARE: "+notes[j],"WARN");
-        var textSlots=(maxWordIndex+1)*(hasHighlight?2:1);
-        var bgSlots=backgroundOn?maxWordIndex+1:0;
+
+        var gradientMogrt = useDegrade ? capCrushPickNamedMogrt("degrade", seq, template) : null;
+        ccLogSafe("TEMPLATE_FLAGS | useDegrade=" + useDegrade +
+            " degradePath=" + (gradientMogrt ? gradientMogrt.path : "none") +
+            " maxWordIndex=" + maxWordIndex + " hasHighlight=" + hasHighlight, "INFO");
+
+        if (useDegrade && !gradientMogrt) {
+            var degErr = "Template gradient=true but DEGRADE MOGRT missing. Set template.gradientMogrtPath or add modele-WxH-degrade.mogrt.";
+            ccLogSafe(degErr, "ERROR");
+            return { ok: false, error: degErr };
+        }
+        if (backgroundOn && !fondMogrt) {
+            var fondErr = "Background enabled but FOND MOGRT missing. Set template.backgroundMogrtPath or add modele-WxH-fond.mogrt.";
+            ccLogSafe(fondErr, "ERROR");
+            return { ok: false, error: fondErr };
+        }
+
+        ccStage = "PREPARE_MEDIA";
+        var prepared = capCrushPrepareMedia(data, brollPlan, inputList, chosenMogrt) || {};
+        notes = prepared.errors ? prepared.errors.slice(0) : [];
+        ccLogSafe("MEDIA_PREPARE_DONE | brolls=" + ccKeys(prepared.broll).length +
+    " emojis=" + ccKeys(prepared.emoji).length +
+    " warnings=" + notes.length, "INFO");
+        for (j = 0; j < notes.length; j++) ccLogSafe("MEDIA_PREPARE: " + notes[j], "WARN");
+
+        var textSlots = (maxWordIndex + 1) * (hasHighlight ? 2 : 1);
+        var bgSlots = backgroundOn ? maxWordIndex + 1 : 0;
+
         // Track order from bottom up: existing content | B-roll | FOND | caption / DEGRADE.
         // Reserve at least one empty new track immediately ABOVE the original highest track.
-        var base=seq.videoTracks.numTracks;
-        var total=brollPlan.slots+bgSlots+textSlots;
-        var creation=addVideoTracks(total);
-        if(creation.indexOf("SUCCESS")!==0)return {ok:false,error:creation};
-        if(seq.videoTracks.numTracks<base+total)return {ok:false,error:"Track allocation mismatch; expected "+total+" new tracks"};
-        var brollBase=base,bgBase=base+brollPlan.slots,captionBase=bgBase+bgSlots;
-        var tracks=seq.videoTracks;
-        var created=0,failed=0,brollCreated=0,bgCreated=0,emojiCreated=0,sfxContext=null,errors=[];
-        var mediaCache={},mogrtItems={};
-        capCrushTracePosition("addCaptions","LAYER_PLAN",{originalTracks:base,newTracks:total,
-            brollBase:brollBase,backgroundBase:bgBase,captionBase:captionBase,
-            brollSlots:brollPlan.slots,backgroundSlots:bgSlots,captionSlots:textSlots,
-            existingTrackSafety:"Only new tracks are writable"});
+        ccStage = "ALLOCATE_TRACKS";
+        var base = seq.videoTracks.numTracks;
+        total = brollPlan.slots + bgSlots + textSlots;
+        ccLogSafe("TRACK_ALLOC_REQ | seq=" + seq.name +
+            " pproVersion=" + (app.version || "unknown") +
+            " originalTracks=" + base + " totalNew=" + total +
+            " (broll=" + brollPlan.slots + ", bg=" + bgSlots + ", text=" + textSlots + ")", "INFO");
+
+        var creation = addVideoTracks(total);
+        ccLogSafe("TRACK_ALLOC_RES | " + creation, creation.indexOf("SUCCESS") === 0 ? "INFO" : "ERROR");
+        if (creation.indexOf("SUCCESS") !== 0) return { ok: false, error: creation };
+        if (seq.videoTracks.numTracks < base + total) {
+            var mismatchErr = "Track allocation mismatch; expected " + total + " new tracks, got " + (seq.videoTracks.numTracks - base);
+            ccLogSafe(mismatchErr, "ERROR");
+            return { ok: false, error: mismatchErr };
+        }
+
+        var brollBase = base, bgBase = base + brollPlan.slots, captionBase = bgBase + bgSlots;
+        var tracks = seq.videoTracks;
+        var mediaCache = {}, mogrtItems = {};
+
+        capCrushTracePosition("addCaptions", "LAYER_PLAN", {
+            originalTracks: base, newTracks: total,
+            brollBase: brollBase, backgroundBase: bgBase, captionBase: captionBase,
+            brollSlots: brollPlan.slots, backgroundSlots: bgSlots, captionSlots: textSlots,
+            existingTrackSafety: "Only new tracks are writable"
+        });
+
         // 1. B-rolls FIRST. Protect all existing tracks.
-        for(var b=0;b<brollPlan.items.length;b++){
-            var roll=brollPlan.items[b],filePath=(prepared.broll&&prepared.broll[roll.key])||roll.localPath||"";
-            if(!filePath||!new File(filePath).exists){failed++;errors.push("B-roll "+roll.key+" localPath missing; prepare assets in Page3 first");continue;}
-            try{
-                var projectMedia=capCrushImportMedia(filePath);
-                var ti=brollBase+roll.slot,track=tracks[ti];
-                track.overwriteClip(projectMedia,roll.start);
-                var inserted=findItemAtTime(track,roll.start);
-                if(!inserted)throw new Error("B-roll TrackItem not found on V"+(ti+1));
-                if(!capCrushSetItemEnd(inserted,roll.end))
-                    log("B-roll duration could not be trimmed precisely: "+roll.key,"WARN");
-                capCrushSetScale(inserted,capCrushNum(roll.original.scale,100));
-                capCrushRenameClip(inserted,String(roll.original.id||roll.key));
-                brollCreated++;log("BROLL inserted | "+roll.key+" | V"+(ti+1)+" | "+roll.start+"-"+roll.end);
-            }catch(rollError){failed++;errors.push("B-roll "+roll.key+": "+rollError.toString());}
+        ccStage = "BROLL_LOOP";
+        for (var b = 0; b < brollPlan.items.length; b++) {
+            var roll = brollPlan.items[b];
+            var filePath = (prepared.broll && prepared.broll[roll.key]) || roll.localPath || "";
+            ccLogSafe("BROLL_START | idx=" + b + " key=" + roll.key + " slot=" + roll.slot + " path=" + filePath, "INFO");
+            if (!filePath || !new File(filePath).exists) {
+                failed++;
+                var bMiss = "B-roll " + roll.key + " localPath missing; prepare assets in Page3 first";
+                errors.push(bMiss);
+                ccLogSafe("BROLL_SKIP | " + bMiss, "WARN");
+                continue;
+            }
+            try {
+                var projectMedia = capCrushImportMedia(filePath);
+                var ti = brollBase + roll.slot, track = tracks[ti];
+                track.overwriteClip(projectMedia, roll.start);
+                var inserted = findItemAtTime(track, roll.start);
+                if (!inserted) throw new Error("B-roll TrackItem not found on V" + (ti + 1));
+                if (!capCrushSetItemEnd(inserted, roll.end)) {
+                    ccLogSafe("B-roll duration could not be trimmed precisely: " + roll.key, "WARN");
+                }
+                capCrushSetScale(inserted, capCrushNum(roll.original && roll.original.scale, 100));
+                capCrushRenameClip(inserted, String((roll.original && roll.original.id) || roll.key));
+                brollCreated++;
+                ccLogSafe("BROLL inserted | " + roll.key + " | V" + (ti + 1) + " | " + roll.start + "-" + roll.end, "INFO");
+            } catch (rollError) {
+                failed++;
+                var rErr = "B-roll " + roll.key + " (line=" + (rollError && rollError.line) + "): " + rollError.toString();
+                errors.push(rErr);
+                ccLogSafe("BROLL_ERROR | " + rErr, "ERROR");
+            }
         }
+
         // 2. Background graphics BELOW captions, ABOVE B-roll.
-        if(backgroundOn){
-            var backgrounds=capCrushUniqueBackgroundItems(inputList);
-            for(b=0;b<backgrounds.length;b++){
-                var bgRaw=backgrounds[b]||{},bgi=parseInt(bgRaw.wordIndex,10);if(isNaN(bgi)||bgi<0)bgi=0;
-                var bgTrackIndex=bgBase+bgi,bgItem=null;
-                var bgCurrent={text:String(bgRaw.text||""),start:capCrushNum(bgRaw.start,0),end:capCrushNum(bgRaw.end,0),
-                    posX:capCrushClamp(capCrushNum(bgRaw.position&&bgRaw.position.x,.5),0,1),
-                    posY:capCrushClamp(capCrushNum(bgRaw.position&&bgRaw.position.y,.82),0,1),
-                    style:bgRaw.style||{},wordWidth:bgRaw.wordWidth};
-                try{
-                    var bgKey=fondMogrt.path;
-                    if(!mogrtItems[bgKey]){
-                        var bgTime=new Time();bgTime.seconds=bgCurrent.start;
-                        bgItem=seq.importMGT(bgKey,bgTime.ticks,bgTrackIndex,0);
-                        if(bgItem&&bgItem.projectItem)mogrtItems[bgKey]=bgItem.projectItem;
-                    }else{
-                        tracks[bgTrackIndex].overwriteClip(mogrtItems[bgKey],bgCurrent.start);
-                        bgItem=findItemAtTime(tracks[bgTrackIndex],bgCurrent.start);
+        ccStage = "BACKGROUND_LOOP";
+        if (backgroundOn) {
+            var backgrounds = capCrushUniqueBackgroundItems(inputList);
+            ccLogSafe("BG_COUNT | " + backgrounds.length, "INFO");
+            for (b = 0; b < backgrounds.length; b++) {
+                var bgRaw = backgrounds[b] || {}, bgi = parseInt(bgRaw.wordIndex, 10);
+                if (isNaN(bgi) || bgi < 0) bgi = 0;
+                var bgTrackIndex = bgBase + bgi, bgItem = null;
+                var bgCurrent = {
+                    text: String(bgRaw.text || ""),
+                    start: capCrushNum(bgRaw.start, 0),
+                    end: capCrushNum(bgRaw.end, 0),
+                    posX: capCrushClamp(capCrushNum(bgRaw.position && bgRaw.position.x, 0.5), 0, 1),
+                    posY: capCrushClamp(capCrushNum(bgRaw.position && bgRaw.position.y, 0.82), 0, 1),
+                    style: bgRaw.style || {},
+                    wordWidth: bgRaw.wordWidth
+                };
+                try {
+                    var bgKey = fondMogrt.path;
+                    if (!mogrtItems[bgKey]) {
+                        var bgTime = new Time();
+                        bgTime.seconds = bgCurrent.start;
+                        ccLogSafe("BG_IMPORT_MGT | idx=" + b + " V" + (bgTrackIndex + 1) + " ticks=" + bgTime.ticks + " path=" + bgKey, "INFO");
+                        bgItem = seq.importMGT(bgKey, bgTime.ticks, bgTrackIndex, 0);
+                        if (bgItem && bgItem.projectItem) mogrtItems[bgKey] = bgItem.projectItem;
+                    } else {
+                        ccLogSafe("BG_OVERWRITE_CACHED | idx=" + b + " V" + (bgTrackIndex + 1) + " start=" + bgCurrent.start, "INFO");
+                        tracks[bgTrackIndex].overwriteClip(mogrtItems[bgKey], bgCurrent.start);
+                        bgItem = findItemAtTime(tracks[bgTrackIndex], bgCurrent.start);
                     }
-                    if(!bgItem)throw new Error("FOND insert failed");
-                    capCrushSetItemEnd(bgItem,bgCurrent.end);
-                    capCrushFitMogrtToSequence(bgItem,seq,fondMogrt.width,fondMogrt.height,{text:bgCurrent.text,kind:"background"});
-                    if(bgItem.getMGTComponent)capCrushApplyFondMogrt(bgItem.getMGTComponent(),bgCurrent,template);
-                    capCrushRenameClip(bgItem,bgCurrent.text+"_background");
+                    if (!bgItem) throw new Error("FOND insert failed");
+                    capCrushSetItemEnd(bgItem, bgCurrent.end);
+                    capCrushFitMogrtToSequence(bgItem, seq, fondMogrt.width, fondMogrt.height, { text: bgCurrent.text, kind: "background" });
+                    if (bgItem.getMGTComponent) capCrushApplyFondMogrt(bgItem.getMGTComponent(), bgCurrent, template);
+                    capCrushRenameClip(bgItem, bgCurrent.text + "_background");
                     bgCreated++;
-                }catch(bgError){failed++;errors.push("Background '"+bgCurrent.text+"': "+bgError.toString());}
+                    ccLogSafe("BG inserted | " + bgCurrent.text + " | V" + (bgTrackIndex + 1) + " | " + bgCurrent.start + "-" + bgCurrent.end, "INFO");
+                } catch (bgError) {
+                    failed++;
+                    var bErr = "Background '" + bgCurrent.text + "' (line=" + (bgError && bgError.line) + "): " + bgError.toString();
+                    errors.push(bErr);
+                    ccLogSafe("BG_ERROR | " + bErr, "ERROR");
+                }
             }
         }
+
         // 3. Important word sounds: use Page3 selected sound, fallback original Bubble Pop.
-        var hasImportant=false;
-        for(j=0;j<inputList.length;j++)if(inputList[j]&&inputList[j].important){hasImportant=true;break;}
-        if(hasImportant){
-            try{sfxContext=capCrushCreateImportantAudioContext(data.selectedSound&&data.selectedSound.path);}
-            catch(sfxError){log("SFX initialization failed: "+sfxError.toString(),"WARN");}
+        ccStage = "SFX_INIT";
+        var hasImportant = false;
+        for (j = 0; j < inputList.length; j++) {
+            if (inputList[j] && inputList[j].important) { hasImportant = true; break; }
         }
-// Diagnostic bypass: no host-side Y calculation when the flag is false.
-if(CAPCRUSH_VISUAL_INK_CENTER_FIX){
-/* ===== VISUAL CENTER ALIGNMENT (vertical only; X is untouched) ===== */
-
-// Estimate an ink box only if page3 did not supply its exact dimensions.
-// Assumed ratios are kept relative to font size, not tied to 1080p.
-function capCrushApproxInkShape(txt){
-    txt=String(txt||"");
-    if(/[^\x00-\x7F]/.test(txt))return {rise:0.72,descend:0};
-    var rise=/[A-Z0-9]/.test(txt)?0.73:
-             /[bdfhklt]/.test(txt)?0.72:
-             /[ij]/.test(txt)?0.68:0.53;
-    var descend=/[gjpqyQ]/.test(txt)?0.22:0;
-    return {rise:rise,descend:descend};
-}
-
-// Get each word's visible glyph height in MOGRT design pixels. Prefer the
-// actual glyph measurements supplied by page3.js; they are normalized by the
-// measurement font size so canvas-preview / MOGRT resolution differences do
-// not silently change the compensation.
-function capCrushWordInkHeight(item,defaultSize){
-    var style=item&&item.style?item.style:{};
-    var designFontSize=Math.max(1,capCrushNum(style.size,defaultSize));
-    var m=item&&item.inkMetrics?item.inkMetrics:null;
-    var measureFontSize=m?capCrushNum(m.fontSizePx,0):0;
-    var scale=measureFontSize>0?designFontSize/measureFontSize:1;
-    var h=NaN,source="";
-    if(m){
-        var keys=["inkHeightPx","glyphHeightPx","actualBoundingBoxHeight","heightPx"];
-        for(var k=0;k<keys.length;k++){
-            var v=capCrushNum(m[keys[k]],NaN);
-            if(isFinite(v)&&v>0){h=v;source=keys[k];break;}
-        }
-        if(!isFinite(h)){
-            var a=capCrushNum(m.ascentPx,capCrushNum(m.actualBoundingBoxAscent,NaN));
-            var d=capCrushNum(m.descentPx,capCrushNum(m.actualBoundingBoxDescent,NaN));
-            if(isFinite(a)&&isFinite(d)&&a>=0&&d>=0){
-                h=a+d;source="ascent+descent";
+        ccLogSafe("SFX_CHECK | hasImportant=" + hasImportant +
+            " soundPath=" + (data.selectedSound && data.selectedSound.path ? data.selectedSound.path : "default"), "INFO");
+        if (hasImportant) {
+            try {
+                sfxContext = capCrushCreateImportantAudioContext(data.selectedSound && data.selectedSound.path);
+                ccLogSafe("SFX_INIT_OK", "INFO");
+            } catch (sfxError) {
+                ccLogSafe("SFX initialization failed: " + sfxError.toString(), "WARN");
             }
         }
-        if(isFinite(h))return {height:h*scale,source:source};
 
-        // Some page3 versions only send the signed center-above-baseline
-        // offset: (actualAscent-actualDescent)/2. Reconstruct an approximate
-        // physical height using a font-size-relative ascender estimate, so
-        // these measurements can mix safely with full ink heights.
-        var above=capCrushNum(m.aboveBaselinePx,NaN);
-        if(isFinite(above)){
-            var shape=capCrushApproxInkShape(item.text);
-            var estimate=2*(shape.rise*designFontSize-above*scale);
-            estimate=capCrushClamp(estimate,designFontSize*0.3,designFontSize*1.5);
-            return {height:estimate,source:"aboveBaselinePx+approxAscent"};
+        // Diagnostic bypass: no host-side Y calculation when the flag is false.
+        ccStage = "VISUAL_INK_CENTER_FIX";
+        if (typeof CAPCRUSH_VISUAL_INK_CENTER_FIX !== "undefined" && CAPCRUSH_VISUAL_INK_CENTER_FIX) {
+            var ccRows = {};
+            var ccHeight = Math.max(1, capCrushNum(chosenMogrt.height, 1080));
+            var ccDefaultFontSize = capCrushNum(template.text && template.text.size, 100);
+
+            for (var ai = 0; ai < inputList.length; ai++) {
+                var aw = inputList[ai];
+                if (!aw || !aw.position) continue;
+                var key = String(aw.parentId || aw.id || ai);
+                var y = capCrushNum(aw.position.y, 0.82);
+                var size = capCrushNum(aw.style && aw.style.size, ccDefaultFontSize);
+                var tolerance = Math.max(0.008, Math.min(0.03, size * 0.25 / ccHeight));
+                if (!ccRows[key]) ccRows[key] = [];
+                var groups = ccRows[key], group = null;
+                for (var ri = 0; ri < groups.length; ri++) {
+                    if (Math.abs(groups[ri].anchor - y) <= tolerance) { group = groups[ri]; break; }
+                }
+                if (!group) { group = { anchor: y, items: [] }; groups.push(group); }
+                group.items.push(aw);
+            }
+            ccLogSafe("INK_GROUP_DONE | keys=" + ccKeys(ccRows).length, "INFO");
+        } else {
+            capCrushTracePosition("addCaptions", "PAGE3_POSITION_PASSTHROUGH", {
+                itemCount: inputList.length,
+                explanation: "Host Y grouping and ink compensation skipped; X/Y from page3 renderItems passed unchanged."
+            });
         }
-    }
-
-    // Host-only fallback for older page3 payloads lacking inkMetrics.
-    // Exact font measurements remain the preferred input.
-    var approx=capCrushApproxInkShape(item&&item.text);
-    return {height:designFontSize*(approx.rise+approx.descend),source:"font-shape-fallback"};
-}
-
-var ccRows={};
-var ccHeight=Math.max(1,capCrushNum(chosenMogrt.height,1080));
-var ccDefaultFontSize=capCrushNum(template.text&&template.text.size,100);
-
-// Keep original caption/row grouping. Never combine different captions or
-// rows; individual X positions and horizontal spacing are left exactly as is.
-for(var ai=0;ai<inputList.length;ai++){
-    var aw=inputList[ai];
-    if(!aw||!aw.position)continue;
-    var key=String(aw.parentId||aw.id||ai);
-    var y=capCrushNum(aw.position.y,0.82);
-    var size=capCrushNum(aw.style&&aw.style.size,ccDefaultFontSize);
-    var tolerance=Math.max(0.008,Math.min(0.03,size*0.25/ccHeight));
-    if(!ccRows[key])ccRows[key]=[];
-    var groups=ccRows[key],group=null;
-    for(var ri=0;ri<groups.length;ri++){
-        if(Math.abs(groups[ri].anchor-y)<=tolerance){group=groups[ri];break;}
-    }
-    if(!group){group={anchor:y,items:[]};groups.push(group);}
-    group.items.push(aw);
-}
-
-for(var captionKey in ccRows){
-    if(!ccRows.hasOwnProperty(captionKey)) continue;
-
-    var rows = ccRows[captionKey];
-
-    for(var r=0; r<rows.length; r++){
-        var members = rows[r].items;
-
-        if(members.length < 2) continue;
-
-        /*var ys = [];
-
-        for(var m=0; m<members.length; m++){
-            ys.push(capCrushNum(members[m].position.y, 0.82));
-        }
-
-        ys.sort(function(a,b){ return a-b; });
-
-        var mid = Math.floor(ys.length/2);
-
-        var rowY = ys.length % 2
-            ? ys[mid]
-            : (ys[mid-1] + ys[mid])/2;
-
-        // Sab words ko same Y
-        for(var n=0; n<members.length; n++){
-            members[n].position.y = capCrushClamp(rowY, 0, 1);
-        }*/
-    }
-}
-/* ===== END VISUAL CENTER ALIGNMENT ===== */
-}
-else {
-    capCrushTracePosition("addCaptions","PAGE3_POSITION_PASSTHROUGH",{
-        itemCount:inputList.length,
-        explanation:"Host Y grouping and ink compensation skipped; X/Y from page3 renderItems passed unchanged."
-    });
-}
-
 
         // 4. Caption MOGRTs above all backgrounds; don't alter precomputed Page3 positions.
-        for(j=0;j<inputList.length;j++){
-            var raw=inputList[j]||{},wordIndex=parseInt(raw.wordIndex,10);
-            if(isNaN(wordIndex)||wordIndex<0)wordIndex=0;
-            var current={text:String(raw.text||""),start:Math.max(0,capCrushNum(raw.start,0)),
-                end:Math.max(0,capCrushNum(raw.end,0)),important:!!raw.important,
-                posX:raw.position&&raw.position.x!==undefined?capCrushClamp(capCrushNum(raw.position.x,.5),0,1):.5,
-                posY:raw.position&&raw.position.y!==undefined?capCrushClamp(capCrushNum(raw.position.y,.82),0,1):.82,
-                style:raw.style||{},wordIndex:wordIndex,parentId:raw.parentId,
-                timingMode:raw.timingMode||"line",skipTextColor:!!raw.skipTextColor,isEmoji:!!raw.isEmoji,
-                gradientAngle:raw.gradientAngle};
-            if(current.end<=current.start)current.end=current.start+.05;
-            // Ink-anchor compensation: baseline_i = y_i + above_i must equal y + above_ref.
-            var inkFixOn=useDegrade?CAPCRUSH_INK_FIX_DEGRADE:CAPCRUSH_INK_FIX_TEXT;
-            if(inkFixOn&&!current.isEmoji&&!current.skipTextColor&&!capCrushIsEmojiOnly(current.text)&&
-               raw.inkMetrics&&raw.inkRef&&isFinite(Number(raw.inkMetrics.aboveBaselinePx))&&isFinite(Number(raw.inkRef.aboveBaselinePx))){
-                var inkH=capCrushNum((useDegrade?gradientMogrt:chosenMogrt).height,1080);
-                var inkFs=capCrushNum(raw.inkMetrics.fontSizePx,0);
-                var inkScale=inkFs>0?capCrushNum(current.style.size,inkFs)/inkFs:1;
-                var inkShift=(Number(raw.inkRef.aboveBaselinePx)-Number(raw.inkMetrics.aboveBaselinePx))*inkScale/inkH;
-                current.posY=capCrushClamp(current.posY+inkShift,0,1);
-                log("INK_FIX | "+current.text+" | shiftY="+inkShift.toFixed(5));
+        ccStage = "CAPTION_LOOP";
+        for (j = 0; j < inputList.length; j++) {
+            var rawItem = inputList[j] || {};
+            var wordIndex = parseInt(rawItem.wordIndex, 10);
+            if (isNaN(wordIndex) || wordIndex < 0) wordIndex = 0;
+            var current = {
+                text: String(rawItem.text || ""),
+                start: Math.max(0, capCrushNum(rawItem.start, 0)),
+                end: Math.max(0, capCrushNum(rawItem.end, 0)),
+                important: !!rawItem.important,
+                posX: rawItem.position && rawItem.position.x !== undefined ? capCrushClamp(capCrushNum(rawItem.position.x, 0.5), 0, 1) : 0.5,
+                posY: rawItem.position && rawItem.position.y !== undefined ? capCrushClamp(capCrushNum(rawItem.position.y, 0.82), 0, 1) : 0.82,
+                style: rawItem.style || {},
+                wordIndex: wordIndex,
+                parentId: rawItem.parentId,
+                timingMode: rawItem.timingMode || "line",
+                skipTextColor: !!rawItem.skipTextColor,
+                isEmoji: !!rawItem.isEmoji,
+                gradientAngle: rawItem.gradientAngle
+            };
+            if (current.end <= current.start) current.end = current.start + 0.05;
+
+            ccStage = "WORD_" + j + "_INK_FIX";
+            var inkFixOn = useDegrade
+                ? (typeof CAPCRUSH_INK_FIX_DEGRADE !== "undefined" && CAPCRUSH_INK_FIX_DEGRADE)
+                : (typeof CAPCRUSH_INK_FIX_TEXT !== "undefined" && CAPCRUSH_INK_FIX_TEXT);
+            if (inkFixOn && !current.isEmoji && !current.skipTextColor && !capCrushIsEmojiOnly(current.text) &&
+                rawItem.inkMetrics && rawItem.inkRef &&
+                isFinite(Number(rawItem.inkMetrics.aboveBaselinePx)) && isFinite(Number(rawItem.inkRef.aboveBaselinePx))) {
+                var inkH = capCrushNum((useDegrade ? gradientMogrt : chosenMogrt).height, 1080);
+                var inkFs = capCrushNum(rawItem.inkMetrics.fontSizePx, 0);
+                var inkScale = inkFs > 0 ? capCrushNum(current.style.size, inkFs) / inkFs : 1;
+                var inkShift = (Number(rawItem.inkRef.aboveBaselinePx) - Number(rawItem.inkMetrics.aboveBaselinePx)) * inkScale / inkH;
+                current.posY = capCrushClamp(current.posY + inkShift, 0, 1);
+                ccLogSafe("INK_FIX | " + current.text + " | shiftY=" + inkShift.toFixed(5), "INFO");
             }
-            var layerOffset=(hasHighlight&&raw.layer==="highlight")?(maxWordIndex+1):0;
-            var targetIndex=captionBase+wordIndex+layerOffset;
-            var targetTrack=tracks[targetIndex],item=null;
-            try{
-                // Color emoji are rasterized to full-design-canvas transparent PNG;
-                // glyph anchor is already rendered into normalized output X/Y, like the MOGRT.
-                var emojiFile=prepared.emoji&&prepared.emoji[String(j)];
-                if(emojiFile&&new File(emojiFile).exists){
-                    var emojiItem=capCrushImportMedia(emojiFile);
-                    targetTrack.overwriteClip(emojiItem,current.start);
-                    item=findItemAtTime(targetTrack,current.start);
-                    if(!item)throw new Error("Emoji image insert failed");
-                    capCrushSetItemEnd(item,current.end);
-                    capCrushFitMogrtToSequence(item,seq,
-                        capCrushNum(raw.assetCanvasWidth,chosenMogrt.width),
-                        capCrushNum(raw.assetCanvasHeight,chosenMogrt.height),
-                        {text:current.text,kind:"emoji"});
-                    capCrushRenameClip(item,current.text);
-                    emojiCreated++;created++;
-                }else{
-                    if(current.isEmoji||current.skipTextColor||capCrushIsEmojiOnly(current.text))
-                        log("Emoji raster fallback unavailable; attempting original MOGRT: "+current.text,"WARN");
-                    var kind=useDegrade?gradientMogrt:chosenMogrt;
-                    var path=kind.path;
-                    if(!mogrtItems[path]){
-                        var t=new Time();t.seconds=current.start;
-                        item=seq.importMGT(path,t.ticks,targetIndex,0);
-                        if(item&&item.projectItem)mogrtItems[path]=item.projectItem;
-                    }else{
-                        targetTrack.overwriteClip(mogrtItems[path],current.start);
-                        item=findItemAtTime(targetTrack,current.start);
+
+            var layerOffset = (hasHighlight && rawItem.layer === "highlight") ? (maxWordIndex + 1) : 0;
+            var targetIndex = captionBase + wordIndex + layerOffset;
+            var targetTrack = tracks[targetIndex], item = null;
+
+            ccLogSafe("WORD_START | j=" + j + " text='" + current.text + "' V" + (targetIndex + 1) +
+                " start=" + current.start + " end=" + current.end +
+                " isEmoji=" + current.isEmoji + " layer=" + (rawItem.layer || "base"), "INFO");
+
+            try {
+                var emojiFile = prepared.emoji && prepared.emoji[String(j)];
+                if (emojiFile && new File(emojiFile).exists) {
+                    ccStage = "WORD_" + j + "_EMOJI_IMPORT";
+                    var emojiItem = capCrushImportMedia(emojiFile);
+                    targetTrack.overwriteClip(emojiItem, current.start);
+                    item = findItemAtTime(targetTrack, current.start);
+                    if (!item) throw new Error("Emoji image insert failed");
+                    capCrushSetItemEnd(item, current.end);
+                    capCrushFitMogrtToSequence(item, seq,
+                        capCrushNum(rawItem.assetCanvasWidth, chosenMogrt.width),
+                        capCrushNum(rawItem.assetCanvasHeight, chosenMogrt.height),
+                        { text: current.text, kind: "emoji" });
+                    capCrushRenameClip(item, current.text);
+                    emojiCreated++;
+                    created++;
+                    ccLogSafe("EMOJI_OK | j=" + j + " text='" + current.text + "' V" + (targetIndex + 1), "INFO");
+                } else {
+                    if (current.isEmoji || current.skipTextColor || capCrushIsEmojiOnly(current.text)) {
+                        ccLogSafe("Emoji raster fallback unavailable; attempting original MOGRT: " + current.text, "WARN");
                     }
-                    if(!item)throw new Error("Text MOGRT not inserted on V"+(targetIndex+1));
-                    capCrushSetItemEnd(item,current.end);
-                    // IMPORTANT: preserve original motion fit and existing Page3 X/Y passthrough.
-                    capCrushFitMogrtToSequence(item,seq,kind.width,kind.height,{
-                        parentId:current.parentId,wordIndex:current.wordIndex,text:current.text,trackIndex:targetIndex});
-                    if(!item.getMGTComponent)throw new Error("getMGTComponent unavailable");
-                    var mgt=item.getMGTComponent();
-                    if(!mgt)throw new Error("MGT Component NULL");
-                    var positionApplied=capCrushApplyMogrt(mgt,current,template);
-                    if(!positionApplied)log("Text position could not be verified: "+current.text,"WARN");
-                    capCrushRenameClip(item,current.text);
+                    var kind = useDegrade ? gradientMogrt : chosenMogrt;
+                    var path = kind.path;
+                    var t = new Time();
+                    t.seconds = current.start;
+
+                    if (!mogrtItems[path]) {
+                        ccStage = "WORD_" + j + "_IMPORT_MGT";
+                        ccLogSafe("IMPORT_MGT_CALL | j=" + j + " V" + (targetIndex + 1) +
+                            " ticks=" + t.ticks + " typeTicks=" + (typeof t.ticks) + " path=" + path, "INFO");
+                        item = seq.importMGT(path, t.ticks, targetIndex, 0);
+                        if (item && item.projectItem) {
+                            mogrtItems[path] = item.projectItem;
+                            ccLogSafe("MGT_CACHED | path=" + path + " item=" + item.projectItem.name, "INFO");
+                        }
+                    } else {
+                        ccStage = "WORD_" + j + "_OVERWRITE_MGT";
+                        ccLogSafe("OVERWRITE_MGT_CALL | j=" + j + " V" + (targetIndex + 1) + " start=" + current.start, "INFO");
+                        targetTrack.overwriteClip(mogrtItems[path], current.start);
+                        item = findItemAtTime(targetTrack, current.start);
+                    }
+
+                    if (!item) throw new Error("Text MOGRT not inserted on V" + (targetIndex + 1));
+
+                    ccStage = "WORD_" + j + "_SET_END_FIT";
+                    capCrushSetItemEnd(item, current.end);
+                    capCrushFitMogrtToSequence(item, seq, kind.width, kind.height, {
+                        parentId: current.parentId, wordIndex: current.wordIndex, text: current.text, trackIndex: targetIndex
+                    });
+
+                    ccStage = "WORD_" + j + "_APPLY_MGT";
+                    if (!item.getMGTComponent) throw new Error("getMGTComponent unavailable");
+                    var mgt = item.getMGTComponent();
+                    if (!mgt) throw new Error("MGT Component NULL");
+                    var positionApplied = capCrushApplyMogrt(mgt, current, template);
+                    if (!positionApplied) ccLogSafe("Text position could not be verified: " + current.text, "WARN");
+
+                    capCrushRenameClip(item, current.text);
                     created++;
                 }
-                // Exactly once per important word, not once for every base caption layer.
-                if(current.important&&sfxContext&&raw.layer!=="base")
-                    capCrushInsertImportantWordSound(sfxContext,current.start,current.text);
-                log("Created WORD | "+current.text+" | V"+(targetIndex+1)+
-                    " | x="+current.posX+" y="+current.posY+" fontSize="+current.style.size);
-            }catch(itemError){
-    failed++;
-    var msg = "Word " + j + " @ " + (typeof ccStage !== "undefined" ? ccStage : "?") + " line=" + (itemError && itemError.line) + ": " + itemError;
-    errors.push(msg);
-    log("Word error " + msg, "ERROR");
-}
-        }
-        if(sfxContext&&sfxContext.errors&&sfxContext.errors.length){
-            for(j=0;j<sfxContext.errors.length;j++)notes.push(sfxContext.errors[j]);
-        }
-        return {ok:created>0,created:created,emojiCreated:emojiCreated,brollCreated:brollCreated,
-            backgroundCreated:bgCreated,failed:failed,tracksCreated:total,errors:errors,warnings:notes,
-            error: errors.length ? errors[0] : (created > 0 ? "" : "No items created."),
-            message:"CapCrush: "+brollCreated+" B-roll(s), "+bgCreated+" background(s), "+created+" caption item(s)."};
-    }catch(e){return {ok:false,error:e.toString(),line:e.line};}
-}
 
+                if (current.important && sfxContext && rawItem.layer !== "base") {
+                    ccStage = "WORD_" + j + "_SFX";
+                    capCrushInsertImportantWordSound(sfxContext, current.start, current.text);
+                    ccLogSafe("SFX_OK | j=" + j + " text='" + current.text + "' at=" + current.start, "INFO");
+                }
+
+                ccLogSafe("Created WORD | " + current.text + " | V" + (targetIndex + 1) +
+                    " | x=" + current.posX + " y=" + current.posY + " fontSize=" + current.style.size, "INFO");
+            } catch (itemError) {
+                failed++;
+                var msg = "Word " + j + " @ " + ccStage + " line=" + (itemError && itemError.line) + ": " + itemError;
+                errors.push(msg);
+                ccLogSafe("Word error " + msg, "ERROR");
+            }
+        }
+
+        if (sfxContext && sfxContext.errors && sfxContext.errors.length) {
+            for (j = 0; j < sfxContext.errors.length; j++) {
+                notes.push(sfxContext.errors[j]);
+                ccLogSafe("SFX_ERR | " + sfxContext.errors[j], "WARN");
+            }
+        }
+
+        var elapsedMs = (new Date()).getTime() - exportStartMs;
+        var summaryMsg = "CapCrush: " + brollCreated + " B-roll(s), " + bgCreated + " background(s), " + created + " caption item(s).";
+        ccLogSafe("EXPORT_END | ok=" + (created > 0) + " elapsedMs=" + elapsedMs +
+            " created=" + created + " emoji=" + emojiCreated + " broll=" + brollCreated +
+            " bg=" + bgCreated + " failed=" + failed, created > 0 ? "INFO" : "WARN");
+
+        return {
+            ok: created > 0,
+            created: created,
+            emojiCreated: emojiCreated,
+            brollCreated: brollCreated,
+            backgroundCreated: bgCreated,
+            failed: failed,
+            tracksCreated: total,
+            errors: errors,
+            warnings: notes,
+            error: errors.length ? errors[0] : (created > 0 ? "" : "No items created."),
+            message: summaryMsg
+        };
+    } catch (e) {
+        ccLogSafe("FATAL_ERROR @ " + ccStage + " line=" + (e && e.line) + ": " + e.toString(), "ERROR");
+        return { ok: false, error: e.toString(), line: e.line, stage: ccStage };
+    }
+}
 function capCrushReceiveFinalJSONFile(path){
     try{
         initLogger();
