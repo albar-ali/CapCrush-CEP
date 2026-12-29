@@ -1,4 +1,4 @@
-﻿//#include "json2.js"
+﻿#include "json2.js"
 var CAPCRUSH_PREVIEW_PRESET="";
 var CAPCRUSH_MOGRT_PATH = "C:\\Program Files (x86)\\Common Files\\Adobe\\CEP\\extensions\\CapCrush-CEP\\assets\\modele-1920x1080-texte.mogrt";
 // Page3 CEP JavaScript prepares B-Roll media and emoji PNGs before sending JSON.
