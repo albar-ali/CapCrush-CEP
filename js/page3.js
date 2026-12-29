@@ -119,6 +119,79 @@
         }
     }
 
+    var ccFamilyOffsets={},ccActiveFamilyId=null,ccFamilyBoxEl=null,ccSnapGuidesEl=null;
+    var CC_POS_MODES=["default","row","column","square","diagonal"];
+
+    function ccNormPosMode(m){
+        var s=String(m||"default").toLowerCase();
+        return CC_POS_MODES.indexOf(s)!==-1?s:"default";
+    }
+    function ccCaptionPosMode(c){
+        if(!c)return "default";
+        var t=CapState.get().template||{};
+        return ccNormPosMode(c.layoutMode||c.positionMode||t.layoutMode||(t.defaults&&t.defaults.layoutMode));
+    }
+    function ccFamilyOffset(id){
+        var o=ccFamilyOffsets[String(id)];
+        return o?{dx:Number(o.dx)||0,dy:Number(o.dy)||0}:{dx:0,dy:0};
+    }
+    function ccEnsureSnapGuides(){
+        var stage=document.getElementById("videoStage");
+        if(!stage||ccSnapGuidesEl)return ccSnapGuidesEl;
+        var wrap=document.createElement("div");
+        wrap.id="ccSnapGuides";
+        wrap.style.cssText="position:absolute;pointer-events:none;z-index:998;display:none;";
+        wrap.innerHTML=
+            '<div data-g="l" style="position:absolute;top:0;bottom:0;border-left:1.5px dashed rgba(56,189,248,.9)"></div>'+
+            '<div data-g="r" style="position:absolute;top:0;bottom:0;border-left:1.5px dashed rgba(56,189,248,.9)"></div>'+
+            '<div data-g="t" style="position:absolute;left:0;right:0;border-top:1.5px dashed rgba(56,189,248,.9)"></div>'+
+            '<div data-g="b" style="position:absolute;left:0;right:0;border-top:1.5px dashed rgba(56,189,248,.9)"></div>'+
+            '<div data-g="cx" style="position:absolute;top:0;bottom:0;border-left:1.5px dashed rgba(245,197,66,.95);display:none"></div>'+
+            '<div data-g="cy" style="position:absolute;left:0;right:0;border-top:1.5px dashed rgba(245,197,66,.95);display:none"></div>';
+        stage.appendChild(wrap);
+        ccSnapGuidesEl=wrap;
+        return wrap;
+    }
+    function ccShowSnapGuides(box){
+        var g=ccEnsureSnapGuides();
+        if(!g||!box){if(g)g.style.display="none";return;}
+        var f=videoFrameBox();
+        var l=clamp(box.left*f.width,0,f.width),r=clamp(box.right*f.width,0,f.width);
+        var t=clamp(box.top*f.height,0,f.height),b=clamp(box.bottom*f.height,0,f.height);
+        g.style.display="block";
+        g.style.left=f.left+"px";g.style.top=f.top+"px";g.style.width=f.width+"px";g.style.height=f.height+"px";
+        g.querySelector('[data-g="l"]').style.left=l+"px";
+        g.querySelector('[data-g="r"]').style.left=r+"px";
+        g.querySelector('[data-g="t"]').style.top=t+"px";
+        g.querySelector('[data-g="b"]').style.top=b+"px";
+        var cx=g.querySelector('[data-g="cx"]'),cy=g.querySelector('[data-g="cy"]');
+        cx.style.display=Math.abs((l+r)/2-f.width/2)<=6?"block":"none";
+        cx.style.left=(f.width/2)+"px";
+        cy.style.display=Math.abs((t+b)/2-f.height/2)<=6?"block":"none";
+        cy.style.top=(f.height/2)+"px";
+    }
+    function ccEnsureFamilyBox(){
+        var stage=document.getElementById("videoStage");
+        if(!stage||ccFamilyBoxEl)return ccFamilyBoxEl;
+        var box=document.createElement("div");
+        box.id="ccFamilyUpperBox";
+        box.style.cssText="position:absolute;border:1.5px dashed rgba(245,197,66,.75);border-radius:6px;cursor:grab;z-index:12;display:none;";
+        box.onmousedown=function(e){
+            e.preventDefault();e.stopPropagation();
+            var id=this.dataset.captionId||ccActiveFamilyId;
+            var c=findCaption(id);if(!c)return;
+            ccSelectCaption(c.id);
+            showSafeGuide(true);
+            var orig=ccFamilyOffset(c.id);
+            drag={type:"family",id:c.id,startX:e.clientX,startY:e.clientY,origDx:orig.dx,origDy:orig.dy};
+            document.onmousemove=moveDrag;document.onmouseup=endDrag;
+        };
+        if(overlay&&overlay.parentNode===stage)stage.insertBefore(box,overlay);
+        else stage.appendChild(box);
+        ccFamilyBoxEl=box;
+        return box;
+    }
+
     function copyStyle(s){
         return {
             font:s.font,
@@ -670,287 +743,341 @@ function ccGradientStyle(color,color2,angle){
         }
     } catch (e2) {}
 }
-    function measureWordPositions(c,words){
-        if(!words||!words.length)return [];
+    function measureWordPositions(c, words, layoutMode) {
+    if (!words || !words.length) return [];
 
-        var canvas=getMogrtCanvas();
-        var W=canvas.width;
-        var H=canvas.height;
+    var mode = layoutMode || (c && (c.layoutMode || c.positionMode)) || 'default';
+    var canvas = getMogrtCanvas();
+    var W = canvas.width;
+    var H = canvas.height;
 
-        var safeL=SAFE.left*W;
-        var safeR=SAFE.right*W;
-        var safeT=SAFE.top*H;
-        var safeB=SAFE.bottom*H;
+    var safeL = SAFE.left * W;
+    var safeR = SAFE.right * W;
+    var safeT = SAFE.top * H;
+    var safeB = SAFE.bottom * H;
 
-        // Padding between letters and red safe-area border.
-        var padX=W*.012;
-        var padY=H*.008;
+    // Padding between letters and safe-area border.
+    var padX = W * 0.012;
+    var padY = H * 0.008;
 
-        var innerL=safeL+padX;
-        var innerR=safeR-padX;
-        var innerT=safeT+padY;
-        var innerB=safeB-padY;
+    var innerL = safeL + padX;
+    var innerR = safeR - padX;
+    var innerT = safeT + padY;
+    var innerB = safeB - padY;
 
-        var safeW=Math.max(1,innerR-innerL);
-        var safeH=Math.max(1,innerB-innerT);
-        var mogrtFontFactor=getMogrtFontFactor(canvas);
+    var safeW = Math.max(1, innerR - innerL);
+    var safeH = Math.max(1, innerB - innerT);
+    var mogrtFontFactor = getMogrtFontFactor(canvas);
 
-        var desiredX=clamp(
-            Number(
-                c.position&&c.position.x!==undefined
-                    ?c.position.x
-                    :.5
-            ),
-            SAFE.left,
-            SAFE.right
-        )*W;
+    var desiredX = clamp(
+        Number(
+            c && c.position && c.position.x !== undefined
+                ? c.position.x
+                : 0.5
+        ),
+        SAFE.left,
+        SAFE.right
+    ) * W;
 
-        var isRTL=false;
-        (function(){var all=[];for(var q=0;q<words.length;q++)all.push(words[q].text);isRTL=ccIsRTLText(all.join(' '));})();
-        var keyParts=[W,H,desiredX,SAFE.bottom,mogrtFontFactor,words.length,isRTL?'rtl':'ltr'];
+    var isRTL = false;
+    (function () {
+        var all = [];
+        for (var q = 0; q < words.length; q++) all.push(words[q].text);
+        isRTL = ccIsRTLText(all.join(' '));
+    })();
 
-        for(var k=0;k<words.length;k++){
-            var ks=wordStyle(c,k);
-            keyParts.push(
-                words[k].text,
-                ks.font,
-                ks.size,
-                ks.tracking
+    var keyParts = [
+        mode,
+        W, H,
+        desiredX,
+        SAFE.left, SAFE.right, SAFE.top, SAFE.bottom,
+        mogrtFontFactor,
+        words.length,
+        isRTL ? 'rtl' : 'ltr'
+    ];
+
+    for (var k = 0; k < words.length; k++) {
+        var ks = wordStyle(c, k);
+        keyParts.push(
+            words[k].text,
+            ks.font,
+            ks.size,
+            ks.tracking
+        );
+    }
+
+    var key = keyParts.join('|');
+    var cacheId = String(c && c.id !== undefined ? c.id : 'default');
+
+    if (
+        wordLayoutCache[cacheId] &&
+        wordLayoutCache[cacheId].key === key
+    ) {
+        return wordLayoutCache[cacheId].positions;
+    }
+
+    function groupDiagonalWords(list) {
+        var groups = [];
+        var i = 0;
+        while (i < list.length) {
+            var cur = String((list[i] && list[i].text) || '');
+            var next = list[i + 1] ? String((list[i + 1] && list[i + 1].text) || '') : '';
+            if (next && cur.length <= 4 && next.length <= 5 && groups.length % 2 === 1) {
+                groups.push([i, i + 1]);
+                i += 2;
+            } else {
+                groups.push([i]);
+                i += 1;
+            }
+        }
+        return groups;
+    }
+
+    function measureAll(scale, clampSingleWord) {
+        var sizes = [];
+        var widths = [];
+        var heights = [];
+        var gaps = [];
+
+        for (var i = 0; i < words.length; i++) {
+            var style = wordStyle(c, i);
+            var size = Math.max(0.1, style.size * mogrtFontFactor * scale);
+            var metrics = measureRenderedText(words[i].text, style, size);
+
+            if (clampSingleWord && metrics.width > safeW) {
+                var lo = 0.1;
+                var hi = size;
+
+                for (var n = 0; n < 20; n++) {
+                    var mid = (lo + hi) / 2;
+                    var testWidth = measureRenderedText(words[i].text, style, mid).width;
+                    if (testWidth <= safeW) lo = mid;
+                    else hi = mid;
+                }
+
+                size = lo;
+                metrics = measureRenderedText(words[i].text, style, size);
+            }
+
+            sizes.push(size);
+            widths.push(metrics.width);
+            heights.push(metrics.height);
+
+            var gap = measureSpaceWidth(style, size);
+            if (!isFinite(gap) || gap < 0) gap = size * 0.25;
+            gaps.push(gap);
+        }
+
+        return { sizes: sizes, widths: widths, heights: heights, gaps: gaps };
+    }
+
+    function pushResult(results, wi, rawX, centerY, size) {
+        if (!isFinite(rawX)) {
+            try {
+                prompt('okke apna hai ', JSON.stringify({
+                    id: c && c.id,
+                    mode: mode,
+                    wi: wi,
+                    word: words && words[wi] && words[wi].text,
+                    rawX: rawX,
+                    W: W,
+                    H: H,
+                    size: size
+                }));
+            } catch (e) {
+                prompt('Non-finite X (stringify failed): id=' + (c && c.id) + ' wi=' + wi);
+            }
+        }
+        results[wi] = {
+            x: rawX,
+            y: centerY / H,
+            size: size
+        };
+    }
+
+    var results = new Array(words.length);
+
+    if (mode === 'row') {
+        var rScale = 1;
+        var rm = measureAll(rScale, false);
+        var totalW = 0;
+        for (var ri = 0; ri < words.length; ri++) {
+            totalW += rm.widths[ri] + (ri ? rm.gaps[ri - 1] : 0);
+        }
+        var rIter = 0;
+        while (totalW > safeW && rIter < 16) {
+            rScale *= Math.max(0.05, (safeW / totalW) * 0.96);
+            rm = measureAll(rScale, false);
+            totalW = 0;
+            for (ri = 0; ri < words.length; ri++) {
+                totalW += rm.widths[ri] + (ri ? rm.gaps[ri - 1] : 0);
+            }
+            rIter++;
+        }
+
+        var rowY = clamp((innerT + innerB) / 2, innerT, innerB);
+        var rowLeft = clamp(desiredX - totalW / 2, innerL, Math.max(innerL, innerR - totalW));
+        var rCursor = isRTL ? rowLeft + totalW : rowLeft;
+
+        for (ri = 0; ri < words.length; ri++) {
+            if (isRTL) {
+                if (ri) rCursor -= rm.gaps[ri - 1];
+                pushResult(results, ri, (rCursor - rm.widths[ri] / 2) / W, rowY, rm.sizes[ri]);
+                rCursor -= rm.widths[ri];
+            } else {
+                if (ri) rCursor += rm.gaps[ri - 1];
+                pushResult(results, ri, (rCursor + rm.widths[ri] / 2) / W, rowY, rm.sizes[ri]);
+                rCursor += rm.widths[ri];
+            }
+        }
+    } else if (mode === 'column') {
+        var cScale = 1;
+        var cm = measureAll(cScale, true);
+        var colGap = 14 * mogrtFontFactor;
+        var totalH = 0;
+        for (var ci = 0; ci < words.length; ci++) {
+            totalH += cm.heights[ci] + (ci ? colGap : 0);
+        }
+        var cIter = 0;
+        while (totalH > safeH && cIter < 16) {
+            cScale *= Math.max(0.05, (safeH / totalH) * 0.95);
+            cm = measureAll(cScale, true);
+            colGap = 14 * mogrtFontFactor * cScale;
+            totalH = 0;
+            for (ci = 0; ci < words.length; ci++) {
+                totalH += cm.heights[ci] + (ci ? colGap : 0);
+            }
+            cIter++;
+        }
+
+        var yCol = Math.max(innerT, innerB - totalH);
+        for (ci = 0; ci < words.length; ci++) {
+            var cy = yCol + cm.heights[ci] / 2;
+            pushResult(results, ci, desiredX / W, cy, cm.sizes[ci]);
+            yCol += cm.heights[ci] + colGap;
+        }
+    } else if (mode === 'square') {
+        var cols = Math.max(1, Math.ceil(Math.sqrt(words.length)));
+        var rowsCount = Math.max(1, Math.ceil(words.length / cols));
+        var sm = measureAll(0.85, true);
+        var cellW = safeW / cols;
+        var cellH = safeH / rowsCount;
+
+        for (var si = 0; si < words.length; si++) {
+            var sr = Math.floor(si / cols);
+            var sc = si % cols;
+            var scx = clamp(innerL + (sc + 0.5) * cellW, innerL, innerR);
+            var scy = clamp(innerT + (sr + 0.5) * cellH, innerT, innerB);
+            pushResult(results, si, scx / W, scy, sm.sizes[si]);
+        }
+    } else if (mode === 'diagonal') {
+        var groups = groupDiagonalWords(words);
+        var dm = measureAll(0.92, true);
+        var stepX = Math.min(safeW * 0.14, (safeW - 120) / Math.max(1, groups.length));
+        var stepY = Math.min(safeH * 0.11, safeH / Math.max(1, groups.length));
+        var startX = clamp(innerL + 80, innerL, innerR - 80);
+        var startY = clamp(innerT + 60, innerT, innerB - groups.length * stepY);
+
+        for (var gi = 0; gi < groups.length; gi++) {
+            var g = groups[gi];
+            var groupW = 0;
+            for (var gk = 0; gk < g.length; gk++) {
+                var gIdx = g[gk];
+                groupW += dm.widths[gIdx] + (gk ? dm.gaps[gIdx - 1] : 0);
+            }
+            var gx = clamp(
+                startX + gi * stepX + groupW / 2,
+                innerL + groupW / 2,
+                Math.max(innerL + groupW / 2, innerR - groupW / 2)
             );
+            var gy = clamp(startY + gi * stepY, innerT, innerB);
+            var gCursor = gx - groupW / 2;
+
+            for (gk = 0; gk < g.length; gk++) {
+                gIdx = g[gk];
+                if (gk) gCursor += dm.gaps[gIdx - 1];
+                pushResult(results, gIdx, (gCursor + dm.widths[gIdx] / 2) / W, gy, dm.sizes[gIdx]);
+                gCursor += dm.widths[gIdx];
+            }
         }
-
-        var key=keyParts.join("|");
-        var cacheId=String(c.id);
-
-        if(
-            wordLayoutCache[cacheId]&&
-            wordLayoutCache[cacheId].key===key
-        ){
-            return wordLayoutCache[cacheId].positions;
-        }
-
-        function makeLayout(scale){
-            var sizes=[];
-            var widths=[];
-            var heights=[];
-            var gaps=[];
-            var rows=[];
-            var row=null;
+    } else {
+        // Default: bottom-up wrapping
+        function makeLayout(scale) {
+            var m = measureAll(scale, true);
+            var rows = [];
+            var row = null;
             var i;
 
-            for(i=0;i<words.length;i++){
-                var style=wordStyle(c,i);
-                var size=Math.max(.1,style.size*mogrtFontFactor*scale);
-                var metrics=measureRenderedText(
-                    words[i].text,
-                    style,
-                    size
-                );
-
-                // A single long word should never cross the box.
-                if(metrics.width>safeW){
-                    var lo=.1;
-                    var hi=size;
-
-                    for(var n=0;n<20;n++){
-                        var mid=(lo+hi)/2;
-                        var testWidth=measureRenderedText(
-                            words[i].text,
-                            style,
-                            mid
-                        ).width;
-
-                        if(testWidth<=safeW){
-                            lo=mid;
-                        }else{
-                            hi=mid;
-                        }
-                    }
-
-                    size=lo;
-                    metrics=measureRenderedText(
-                        words[i].text,
-                        style,
-                        size
-                    );
-                }
-
-                sizes.push(size);
-                
-                widths.push(metrics.width);
-                heights.push(metrics.height);
-                
-                var gap = measureSpaceWidth(style, size);
-                    if (!isFinite(gap) || gap < 0) {
-                        gap = size * 0.25;
-                    }
-
-                gaps.push(gap);
-            }
-
-            // Wrap words into separate rows.
-            for(i=0;i<words.length;i++){
-                if(!row){
-                    row={
-                        indexes:[],
-                        width:0,
-                        height:0
-                    };
-                }
-
-                var leading=row.indexes.length
-                                    ? (isFinite(gaps[i - 1]) ? gaps[i - 1] : sizes[i] * 0.25)
-                                    : 0;
-
-                if(
-                    row.indexes.length&&
-                    row.width+leading+widths[i]>safeW
-                ){
+            for (i = 0; i < words.length; i++) {
+                if (!row) row = { indexes: [], width: 0, height: 0 };
+                var leading = row.indexes.length ? m.gaps[i - 1] : 0;
+                if (row.indexes.length && row.width + leading + m.widths[i] > safeW) {
                     rows.push(row);
-                    row={
-                        indexes:[],
-                        width:0,
-                        height:0
-                    };
-                    leading=0;
+                    row = { indexes: [], width: 0, height: 0 };
+                    leading = 0;
                 }
-
                 row.indexes.push(i);
-                row.width+=leading+widths[i];
-                row.height=Math.max(row.height,heights[i]);
+                row.width += leading + m.widths[i];
+                row.height = Math.max(row.height, m.heights[i]);
             }
+            if (row && row.indexes.length) rows.push(row);
 
-            if(row&&row.indexes.length){
-                rows.push(row);
+            var blockH = 0;
+            for (i = 0; i < rows.length; i++) {
+                blockH += rows[i].height;
+                if (i) blockH += Math.min(rows[i - 1].height, rows[i].height) * 0.16;
             }
-
-            var blockH=0;
-
-            for(i=0;i<rows.length;i++){
-                blockH+=rows[i].height;
-
-                if(i){
-                    blockH+=Math.min(
-                        rows[i-1].height,
-                        rows[i].height
-                    )*.16;
-                }
-            }
-
-            return {
-                rows:rows,
-                sizes:sizes,
-                widths:widths,
-                gaps:gaps,
-                height:blockH
-            };
+            return { rows: rows, sizes: m.sizes, widths: m.widths, gaps: m.gaps, height: blockH };
         }
 
-        // Shrink whole block only when vertical space is exceeded.
-        var scale=1;
-        var layout=makeLayout(scale);
-        var iteration=0;
+        var scale = 1;
+        var layout = makeLayout(scale);
+        var iteration = 0;
 
-        while(layout.height>safeH&&iteration<16){
-            scale*=Math.max(
-                .05,
-                (safeH/layout.height)*.98
-            );
-
-            layout=makeLayout(scale);
+        while (layout.height > safeH && iteration < 16) {
+            scale *= Math.max(0.05, (safeH / layout.height) * 0.98);
+            layout = makeLayout(scale);
             iteration++;
         }
 
-        // Last row stays at bottom.
-        // Additional rows grow upward.
-        var top=Math.max(
-            innerT,
-            innerB-layout.height
-        );
+        var top = Math.max(innerT, innerB - layout.height);
+        var yCursor = top;
 
-        var results=new Array(words.length);
-        var yCursor=top;
+        for (var r = 0; r < layout.rows.length; r++) {
+            var row = layout.rows[r];
+            var rowCenterY = yCursor + row.height / 2;
+            var left = clamp(desiredX - row.width / 2, innerL, Math.max(innerL, innerR - row.width));
+            var cursor = isRTL ? left + row.width : left;
 
-        for(var r=0;r<layout.rows.length;r++){
-            var row=layout.rows[r];
-            var rowCenterY=yCursor+row.height/2;
-           
-            var left=clamp(
-                desiredX-row.width/2,
-                innerL,
-                Math.max(innerL,innerR-row.width)
-            );
+            for (var j = 0; j < row.indexes.length; j++) {
+                var wi = row.indexes[j];
+                var width = layout.widths[wi];
 
-            var cursor=isRTL?left+row.width:left;
-
-            for(var j=0;j<row.indexes.length;j++){
-                var wi=row.indexes[j];
-                var width=layout.widths[wi];
-
-                if(isRTL){
-                    // Right-to-left: first word starts at the RIGHT edge of the row.
-                    if(j)cursor-=layout.gaps[wi-1];
-                    results[wi]={
-                        x:(cursor-width/2)/W,
-                        y:rowCenterY/H,
-                        size:layout.sizes[wi]
-                    };
-                    cursor-=width;
-                }else{
-                    if(j){
-                        cursor+=layout.gaps[wi-1];
-                    }
-                    var rawX = isRTL ? (cursor - width / 2) / W : (cursor + width / 2) / W;
-                    if (!isFinite(rawX)) {
-                        try {
-                            prompt("okke apna hai ",JSON.stringify({
-                                id: c && c.id,
-                                wi: wi,
-                                word: words && words[wi] && words[wi].text,
-                                rawX: rawX,
-                                W: W,
-                                H: H,
-                                cursor: cursor,
-                                width: width,
-                                left: left,
-                                rowWidth: row && row.width,
-                                gaps: layout && layout.gaps,
-                                innerL: innerL,
-                                innerR: innerR,
-                                desiredX: desiredX,
-                                size: layout && layout.sizes && layout.sizes[wi]
-                            }));
-                        } catch (e) {
-                            prompt("Non-finite X (stringify failed): id=" + (c && c.id) + " wi=" + wi + " desiredX=" + desiredX);
-                        }
-                    }
-                    results[wi]={
-                        x:(cursor+width/2)/W,
-                        y:rowCenterY/H,
-                        size:layout.sizes[wi]
-                    };
-                    cursor+=width;
+                if (isRTL) {
+                    if (j) cursor -= layout.gaps[wi - 1];
+                    pushResult(results, wi, (cursor - width / 2) / W, rowCenterY, layout.sizes[wi]);
+                    cursor -= width;
+                } else {
+                    if (j) cursor += layout.gaps[wi - 1];
+                    pushResult(results, wi, (cursor + width / 2) / W, rowCenterY, layout.sizes[wi]);
+                    cursor += width;
                 }
             }
 
-            yCursor+=row.height;
-
-            if(r<layout.rows.length-1){
-                yCursor+=Math.min(
-                    row.height,
-                    layout.rows[r+1].height
-                )*.16;
+            yCursor += row.height;
+            if (r < layout.rows.length - 1) {
+                yCursor += Math.min(row.height, layout.rows[r + 1].height) * 0.16;
             }
         }
-
-        wordLayoutCache[cacheId]={
-            key:key,
-            positions:results
-        };
-
-        return results;
     }
 
+    wordLayoutCache[cacheId] = {
+        key: key,
+        positions: results
+    };
+
+    return results;
+}
     function ccClampWordLayoutPosition(raw,word,style,layout){
         var mc=getMogrtCanvas();
         var finalSize=layout&&layout.size!==undefined?layout.size:style.size;
@@ -963,13 +1090,12 @@ function ccGradientStyle(color,color2,angle){
         return {x:clamp(raw.x,minX,maxX),y:clamp(raw.y,minY,maxY)};
     }
 
-    function effectiveWordPosition(c,index,basePositions){
+  function effectiveWordPosition(c,index,basePositions){
         var e=getWordEdit(c,index);
-        var p=e.position||basePositions[index]||{x:.5,y:.82};
-        return {
-            x:Number(p.x),
-            y:Number(p.y)
-        };
+        if(e.position)return {x:Number(e.position.x),y:Number(e.position.y)};
+        var p=basePositions[index]||{x:.5,y:.82};
+        var fam=ccFamilyOffset(c&&c.id);
+        return {x:Number(p.x)+fam.dx,y:Number(p.y)+fam.dy};
     }
 
     // ====================================================
@@ -1215,108 +1341,143 @@ function ccGradientStyle(color,color2,angle){
     }
 
     function renderOverlay(){
-        var captions=CapState.get().captions||[];
-        var mode=currentDisplayMode();
-        var seen={};
+    var captions=CapState.get().captions||[];
+    var mode=currentDisplayMode();
+    var seen={};
+    var activeBox=null;
+    var activeCaption=null;
 
-        for(var i=0;i<captions.length;i++){
-            var c=captions[i];
-            var words=rebuildCaptionWords(c);
-            var basePositions=measureWordPositions(c,words);
+    for(var i=0;i<captions.length;i++){
+        var c=captions[i];
+        var words=rebuildCaptionWords(c);
+        var resolvedMode=ccCaptionPosMode(c);
+        var basePositions=measureWordPositions(c,words,resolvedMode);
+        var captionVisible=false;
 
-            for(var j=0;j<words.length;j++){
-                var w=words[j];
-                var key=wordKey(c.id,j);
+        for(var j=0;j<words.length;j++){
+            var w=words[j];
+            var key=wordKey(c.id,j);
 
-                if(!wordIsVisible(c,w,mode))continue;
+            if(!wordIsVisible(c,w,mode))continue;
+            captionVisible=true;
 
-                var el=overlayNodes[key];
+            var el=overlayNodes[key];
 
-                if(!el){
-                    el=document.createElement("div");
-                    el.className="caption-render capcrush-word";
-                    el.dataset.captionId=c.id;
-                    el.dataset.wordIndex=j;
-                    el.dataset.key=key;
+            if(!el){
+                el=document.createElement("div");
+                el.className="caption-render capcrush-word";
+                el.dataset.captionId=c.id;
+                el.dataset.wordIndex=j;
+                el.dataset.key=key;
 
-                    el.onmousedown=startWordDrag;
-                    el.onclick=function(e){
-                        e.stopPropagation();
-                        selectWord(
-                            this.dataset.captionId,
-                            parseInt(this.dataset.wordIndex,10)
-                        );
-                    };
-
-                    overlay.appendChild(el);
-                    overlayNodes[key]=el;
-                }
-
-                el.classList.remove("caption-anim-unit");
-                el.textContent=w.text;
-                applyWordStyle(el,c,j,basePositions[j]);
-                ccApplyTextGradient(el,wordStyle(c,j));
-                // Scrubbing and playback use the same elapsed-time animation frame.
-                applyWordAnimation(el,c,w,mode);
-
-                if(mode==="line-highlight"){
-                    var on=
-                        currentTime>=Number(w.start)&&
-                        currentTime<Number(w.end);
-
-                    var templateForHighlight=CapState.get().template||{};
-                    var first=on?importantColor():baseColor();
-                    var second=on
-                        ?(templateForHighlight.importantColor2||first)
-                        :((templateForHighlight.text||{}).color2||first);
-                    var highlightStyle=ccGradientStyle(first,second,
-                        (templateForHighlight.text||{}).gradientAngle||90);
-                    el.textContent=w.text;
-                    el.style.color=first;
-                    ccApplyTextGradient(el,highlightStyle);
-                }
-
-                var selected=
-                    selectedWord&&
-                    String(selectedWord.captionId)===String(c.id)&&
-                    selectedWord.index===j;
-
-                el.classList.toggle("selected",!!selected);
-                el.style.outline=selected
-                    ?"1px solid rgba(255,75,75,.95)"
-                    :"none";
-                el.style.outlineOffset=selected?"5px":"0";
-                el.style.borderRadius="3px";
-
-                var rawPos=effectiveWordPosition(
-                    c,j,basePositions
-                );
-
-                // Use the very same font metrics and bounds as final MOGRT JSON.
-                // DOM offsetWidth rounds differently for mixed-size Page3 templates.
-                var pos=ccClampWordLayoutPosition(rawPos,w,wordStyle(c,j),basePositions[j]);
-
-                setOverlayPosition(el,pos);
-                seen[key]=true;
-            }
-        }
-
-        for(var id in overlayNodes){
-            if(
-                Object.prototype.hasOwnProperty.call(overlayNodes,id)&&
-                !seen[id]
-            ){
-                if(overlayNodes[id].parentNode){
-                    overlayNodes[id].parentNode.removeChild(
-                        overlayNodes[id]
+                el.onmousedown=startWordDrag;
+                el.onclick=function(e){
+                    e.stopPropagation();
+                    selectWord(
+                        this.dataset.captionId,
+                        parseInt(this.dataset.wordIndex,10)
                     );
+                };
+
+                overlay.appendChild(el);
+                overlayNodes[key]=el;
+            }
+
+            el.classList.remove("caption-anim-unit");
+            el.textContent=w.text;
+            applyWordStyle(el,c,j,basePositions[j]);
+            ccApplyTextGradient(el,wordStyle(c,j));
+            // Scrubbing and playback use the same elapsed-time animation frame.
+            applyWordAnimation(el,c,w,mode);
+
+            if(mode==="line-highlight"){
+                var on=
+                    currentTime>=Number(w.start)&&
+                    currentTime<Number(w.end);
+
+                var templateForHighlight=CapState.get().template||{};
+                var first=on?importantColor():baseColor();
+                var second=on
+                    ?(templateForHighlight.importantColor2||first)
+                    :((templateForHighlight.text||{}).color2||first);
+                var highlightStyle=ccGradientStyle(first,second,
+                    (templateForHighlight.text||{}).gradientAngle||90);
+                el.textContent=w.text;
+                el.style.color=first;
+                ccApplyTextGradient(el,highlightStyle);
+            }
+
+            var selected=
+                selectedWord&&
+                String(selectedWord.captionId)===String(c.id)&&
+                selectedWord.index===j;
+
+            el.classList.toggle("selected",!!selected);
+            el.style.outline=selected
+                ?"1px solid rgba(255,75,75,.95)"
+                :"none";
+            el.style.outlineOffset=selected?"5px":"0";
+            el.style.borderRadius="3px";
+
+            var rawPos=effectiveWordPosition(
+                c,j,basePositions
+            );
+
+            // Use the very same font metrics and bounds as final MOGRT JSON.
+            // DOM offsetWidth rounds differently for mixed-size Page3 templates.
+            var pos=ccClampWordLayoutPosition(rawPos,w,wordStyle(c,j),basePositions[j]);
+
+            setOverlayPosition(el,pos);
+            seen[key]=true;
+
+            if(!activeCaption||String(activeCaption.id)===String(c.id)){
+                activeCaption=c;
+                var mc=getMogrtCanvas();
+                var st=wordStyle(c,j);
+                var sz=basePositions[j]?basePositions[j].size:st.size;
+                var hw=measureWordWidth(w.text,st,sz)/(2*mc.width);
+                var hh=measureWordHeight(st,sz)/(2*mc.height);
+                if(!activeBox){
+                    activeBox={left:pos.x-hw,right:pos.x+hw,top:pos.y-hh,bottom:pos.y+hh};
+                }else{
+                    activeBox.left=Math.min(activeBox.left,pos.x-hw);
+                    activeBox.right=Math.max(activeBox.right,pos.x+hw);
+                    activeBox.top=Math.min(activeBox.top,pos.y-hh);
+                    activeBox.bottom=Math.max(activeBox.bottom,pos.y+hh);
                 }
-                delete overlayNodes[id];
             }
         }
+        if(captionVisible&&!ccActiveFamilyId)ccActiveFamilyId=c.id;
     }
 
-    function resetOverlay(){
+    var famBox=ccEnsureFamilyBox();
+    if(famBox&&activeBox&&activeCaption){
+        var f=videoFrameBox();
+        ccActiveFamilyId=activeCaption.id;
+        famBox.dataset.captionId=activeCaption.id;
+        famBox.style.display="block";
+        famBox.style.left=(f.left+activeBox.left*f.width)+"px";
+        famBox.style.top=(f.top+activeBox.top*f.height)+"px";
+        famBox.style.width=Math.max(18,(activeBox.right-activeBox.left)*f.width)+"px";
+        famBox.style.height=Math.max(18,(activeBox.bottom-activeBox.top)*f.height)+"px";
+    }else if(famBox){
+        famBox.style.display="none";
+    }
+
+    for(var id in overlayNodes){
+        if(
+            Object.prototype.hasOwnProperty.call(overlayNodes,id)&&
+            !seen[id]
+        ){
+            if(overlayNodes[id].parentNode){
+                overlayNodes[id].parentNode.removeChild(
+                    overlayNodes[id]
+                );
+            }
+            delete overlayNodes[id];
+        }
+    }
+}    function resetOverlay(){
         overlay.innerHTML="";
         overlayNodes={};
         renderOverlay();
@@ -1681,139 +1842,179 @@ function ccGradientStyle(color,color2,angle){
     // ====================================================
 
     function startWordDrag(e){
-        e.preventDefault();
-        e.stopPropagation();
+    e.preventDefault();
+    e.stopPropagation();
+    var captionId=this.dataset.captionId;
+    var index=parseInt(this.dataset.wordIndex,10);
+    selectWord(captionId,index);
+    showSafeGuide(true);
 
-        var captionId=this.dataset.captionId;
-        var index=parseInt(this.dataset.wordIndex,10);
+    var el=overlayNodes[wordKey(captionId,index)];
+    var f=videoFrameBox();
+    var boxNorm=el?{
+        left:(el.offsetLeft-el.offsetWidth/2-f.left)/Math.max(1,f.width),
+        right:(el.offsetLeft+el.offsetWidth/2-f.left)/Math.max(1,f.width),
+        top:(el.offsetTop-el.offsetHeight/2-f.top)/Math.max(1,f.height),
+        bottom:(el.offsetTop+el.offsetHeight/2-f.top)/Math.max(1,f.height)
+    }:null;
+    ccShowSnapGuides(boxNorm);
 
-        selectWord(captionId,index);
-        showSafeGuide(true);
+    drag={
+        type:"word",
+        captionId:captionId,
+        index:index,
+        stageRect:document.getElementById("videoStage").getBoundingClientRect()
+    };
+    document.onmousemove=moveDrag;
+    document.onmouseup=endDrag;
+}
 
-        drag={
-            type:"word",
-            captionId:captionId,
-            index:index,
-            stageRect:document.getElementById("videoStage").getBoundingClientRect()
-        };
+function startBlockDrag(e){
+    e.preventDefault();
+    e.stopPropagation();
 
-        document.onmousemove=moveDrag;
-        document.onmouseup=endDrag;
+    var id=this.classList.contains("caption-resize")
+        ?this.parentNode.dataset.id
+        :this.dataset.id;
+
+    var c=findCaption(id);
+    if(!c)return;
+
+    if(
+        !selectedWord||
+        String(selectedWord.captionId)!==String(c.id)
+    ){
+        selectWord(c.id,0);
     }
 
-    function startBlockDrag(e){
-        e.preventDefault();
-        e.stopPropagation();
+    drag={
+        type:this.classList.contains("caption-resize")
+            ?"resize"
+            :"block",
+        id:id,
+        startX:e.clientX,
+        origStart:c.start,
+        origEnd:c.end
+    };
 
-        var id=this.classList.contains("caption-resize")
-            ?this.parentNode.dataset.id
-            :this.dataset.id;
+    document.onmousemove=moveDrag;
+    document.onmouseup=endDrag;
+}
 
-        var c=findCaption(id);
+function moveDrag(e){
+    if(!drag)return;
+    if(drag.type==='cc-broll-move'||drag.type==='cc-broll-resize'){ccMoveBrollDrag(e);return;}
+
+    if(drag.type==="family"){
+        var fBox=videoFrameBox();
+        var dx=(e.clientX-drag.startX)/Math.max(1,fBox.width);
+        var dy=(e.clientY-drag.startY)/Math.max(1,fBox.height);
+        ccFamilyOffsets[String(drag.id)]={
+            dx:clamp(drag.origDx+dx,-0.8,0.8),
+            dy:clamp(drag.origDy+dy,-0.8,0.8)
+        };
+        renderOverlay();
+        if(ccFamilyBoxEl&&ccFamilyBoxEl.style.display!=="none"){
+            ccShowSnapGuides({
+                left:(ccFamilyBoxEl.offsetLeft-fBox.left)/Math.max(1,fBox.width),
+                right:(ccFamilyBoxEl.offsetLeft+ccFamilyBoxEl.offsetWidth-fBox.left)/Math.max(1,fBox.width),
+                top:(ccFamilyBoxEl.offsetTop-fBox.top)/Math.max(1,fBox.height),
+                bottom:(ccFamilyBoxEl.offsetTop+ccFamilyBoxEl.offsetHeight-fBox.top)/Math.max(1,fBox.height)
+            });
+        }
+        scheduleSave();
+        return;
+    }
+
+    if(drag.type==="word"){
+        var c=findCaption(drag.captionId);
         if(!c)return;
 
-        if(
-            !selectedWord||
-            String(selectedWord.captionId)!==String(c.id)
-        ){
-            selectWord(c.id,0);
-        }
+        var f=videoFrameBox();
+        var stageRect=drag.stageRect;
 
-        drag={
-            type:this.classList.contains("caption-resize")
-                ?"resize"
-                :"block",
-            id:id,
-            startX:e.clientX,
-            origStart:c.start,
-            origEnd:c.end
-        };
+        var x=(
+            e.clientX-(stageRect.left+f.left)
+        )/Math.max(1,f.width);
 
-        document.onmousemove=moveDrag;
-        document.onmouseup=endDrag;
-    }
+        var y=(
+            e.clientY-(stageRect.top+f.top)
+        )/Math.max(1,f.height);
 
-    function moveDrag(e){
-        if(!drag)return;
-        if(drag.type==='cc-broll-move'||drag.type==='cc-broll-resize'){ccMoveBrollDrag(e);return;}
+        var el=overlayNodes[wordKey(c.id,drag.index)];
+        var pos=safePosition(el,x,y);
 
-        if(drag.type==="word"){
-            var c=findCaption(drag.captionId);
-            if(!c)return;
+        updateWordEdit(c,drag.index,{position:pos});
+        renderOverlay();
 
-            var f=videoFrameBox();
-            var stageRect=drag.stageRect;
-
-            var x=(
-                e.clientX-(stageRect.left+f.left)
-            )/Math.max(1,f.width);
-
-            var y=(
-                e.clientY-(stageRect.top+f.top)
-            )/Math.max(1,f.height);
-
-            var el=overlayNodes[wordKey(c.id,drag.index)];
-            var pos=safePosition(el,x,y);
-
-            updateWordEdit(c,drag.index,{position:pos});
-            renderOverlay();
-            scheduleSave();
-
-            var posLabel=document.getElementById("ccWordPosition");
-
-            if(posLabel){
-                posLabel.textContent=
-                    "Position  X "+pos.x.toFixed(3)+
-                    "   Y "+pos.y.toFixed(3);
-            }
-
-            return;
-        }
-
-        var c2=findCaption(drag.id);
-        if(!c2)return;
-
-        var delta=(e.clientX-drag.startX)/PX_PER_SEC;
-
-        if(drag.type==="block"){
-            var len=drag.origEnd-drag.origStart;
-            var start=clamp(
-                drag.origStart+delta,
-                0,
-                Math.max(0,duration-len)
-            );
-
-            CapState.updateCaption(c2.id,{
-                start:start,
-                end:start+len
-            });
-        }else{
-            CapState.updateCaption(c2.id,{
-                end:clamp(
-                    drag.origEnd+delta,
-                    c2.start+.05,
-                    duration
-                )
+        var updatedEl=overlayNodes[wordKey(c.id,drag.index)];
+        if(updatedEl){
+            ccShowSnapGuides({
+                left:(updatedEl.offsetLeft-updatedEl.offsetWidth/2-f.left)/Math.max(1,f.width),
+                right:(updatedEl.offsetLeft+updatedEl.offsetWidth/2-f.left)/Math.max(1,f.width),
+                top:(updatedEl.offsetTop-updatedEl.offsetHeight/2-f.top)/Math.max(1,f.height),
+                bottom:(updatedEl.offsetTop+updatedEl.offsetHeight/2-f.top)/Math.max(1,f.height)
             });
         }
 
-        var updated=findCaption(c2.id);
-        if(updated)rebuildCaptionWords(updated);
-
-        renderTrack();
-        resetOverlay();
         scheduleSave();
-    }
 
-    function endDrag(){
-        if(drag&&drag.type==="word"){
-            showSafeGuide(false);
+        var posLabel=document.getElementById("ccWordPosition");
+
+        if(posLabel){
+            posLabel.textContent=
+                "Position  X "+pos.x.toFixed(3)+
+                "   Y "+pos.y.toFixed(3);
         }
 
-        drag=null;
-        document.onmousemove=null;
-        document.onmouseup=null;
+        return;
     }
+
+    var c2=findCaption(drag.id);
+    if(!c2)return;
+
+    var delta=(e.clientX-drag.startX)/PX_PER_SEC;
+
+    if(drag.type==="block"){
+        var len=drag.origEnd-drag.origStart;
+        var start=clamp(
+            drag.origStart+delta,
+            0,
+            Math.max(0,duration-len)
+        );
+
+        CapState.updateCaption(c2.id,{
+            start:start,
+            end:start+len
+        });
+    }else{
+        CapState.updateCaption(c2.id,{
+            end:clamp(
+                drag.origEnd+delta,
+                c2.start+.05,
+                duration
+            )
+        });
+    }
+
+    var updated=findCaption(c2.id);
+    if(updated)rebuildCaptionWords(updated);
+
+    renderTrack();
+    resetOverlay();
+    scheduleSave();
+}
+
+function endDrag(){
+    if(drag&&(drag.type==="word"||drag.type==="family")){
+        showSafeGuide(false);
+        ccShowSnapGuides(null);
+    }
+
+    drag=null;
+    document.onmousemove=null;
+    document.onmouseup=null;
+}
 
     // ====================================================
     // PAGE3 EXTENSIONS: templates, backgrounds, B-roll, sounds
@@ -2164,35 +2365,54 @@ function ccGradientStyle(color,color2,angle){
         ccDrawDock();renderTrack();
     }
     function ccDrawCaption(){
-        var state=CapState.get(),id=ccSelectedCaptionId||state.selectedCaptionId||state.selectedCaption;
-        if(id&&typeof id==='object')id=id.id;
-        var c=findCaption(id);
-        if(!c&&selectedWord)c=findCaption(selectedWord.captionId);
-        if(!c){ccContent('<div class="cc-p3-note">Click a caption on the timeline.</div>');return;}
-        var s=captionBaseStyle(c);
-        ccContent('<div class="cc-p3-title">Caption · '+ccEsc(c.text||'')+'</div>'+
-          ccInput('Font Size (all words in this caption)','ccP3CaptionSize','number',s.size,'min="10" max="400"')+
-          ccInput('Color 1','ccP3CaptionColor','color',s.color)+
-          ccInput('Color 2','ccP3CaptionColor2','color',wordStyle(c,0).color2||s.color)+
-          '<div class="cc-p3-note">Only this caption changes. Word-level overrides remain available in the existing editor.</div>');
-        function apply(){
-            var size=Number(document.getElementById('ccP3CaptionSize').value)||s.size;
-            var color=document.getElementById('ccP3CaptionColor').value;
-            var color2=document.getElementById('ccP3CaptionColor2').value;
-            var edits=cloneWordEdits(c),ws=rebuildCaptionWords(c);
-            for(var j=0;j<ws.length;j++){
-                var ed=edits[String(j)]||{};
-                ed.style=ed.style||{};ed.style.size=size;ed.style.color=color;ed.style.color2=color2;
-                ed.style.gradient=color.toLowerCase()!==color2.toLowerCase();
-                delete ed.position;edits[String(j)]=ed;
-            }
-            CapState.updateCaption(c.id,{wordEdits:edits});
-            clearWordLayoutCache();renderOverlay();scheduleSave();
+    var state=CapState.get(),id=ccSelectedCaptionId||state.selectedCaptionId||state.selectedCaption;
+    if(id&&typeof id==='object')id=id.id;
+    var c=findCaption(id);
+    if(!c&&selectedWord)c=findCaption(selectedWord.captionId);
+    if(!c){ccContent('<div class="cc-p3-note">Click a caption on the timeline.</div>');return;}
+    var s=captionBaseStyle(c);
+    var mode=ccCaptionPosMode(c);
+    ccContent('<div class="cc-p3-title">Caption · '+ccEsc(c.text||'')+'</div>'+
+      ccInput('Font Size (all words in this caption)','ccP3CaptionSize','number',s.size,'min="10" max="400"')+
+      ccInput('Color 1','ccP3CaptionColor','color',s.color)+
+      ccInput('Color 2','ccP3CaptionColor2','color',wordStyle(c,0).color2||s.color)+
+      '<label class="cc-p3-label">Position Mode<select id="ccP3PosMode">'+
+        '<option value="default">Default</option>'+
+        '<option value="row">Row</option>'+
+        '<option value="column">Column</option>'+
+        '<option value="square">Square</option>'+
+        '<option value="diagonal">Diagonal</option>'+
+      '</select></label>'+
+      '<button type="button" id="ccP3ResetFamily" style="width:100%;margin-bottom:6px">Reset Family Offset</button>'+
+      '<div class="cc-p3-note">Only this caption changes. Word-level overrides remain available in the existing editor.</div>');
+    document.getElementById('ccP3PosMode').value=mode;
+    function apply(){
+        var size=Number(document.getElementById('ccP3CaptionSize').value)||s.size;
+        var color=document.getElementById('ccP3CaptionColor').value;
+        var color2=document.getElementById('ccP3CaptionColor2').value;
+        var edits=cloneWordEdits(c),ws=rebuildCaptionWords(c);
+        for(var j=0;j<ws.length;j++){
+            var ed=edits[String(j)]||{};
+            ed.style=ed.style||{};ed.style.size=size;ed.style.color=color;ed.style.color2=color2;
+            ed.style.gradient=color.toLowerCase()!==color2.toLowerCase();
+            delete ed.position;edits[String(j)]=ed;
         }
-        document.getElementById('ccP3CaptionSize').oninput=apply;
-        document.getElementById('ccP3CaptionColor').oninput=apply;
-        document.getElementById('ccP3CaptionColor2').oninput=apply;
+        CapState.updateCaption(c.id,{wordEdits:edits});
+        clearWordLayoutCache();renderOverlay();scheduleSave();
     }
+    document.getElementById('ccP3CaptionSize').oninput=apply;
+    document.getElementById('ccP3CaptionColor').oninput=apply;
+    document.getElementById('ccP3CaptionColor2').oninput=apply;
+    document.getElementById('ccP3PosMode').onchange=function(){
+        CapState.updateCaption(c.id,{layoutMode:ccNormPosMode(this.value)});
+        delete ccFamilyOffsets[String(c.id)];
+        clearWordLayoutCache();renderOverlay();scheduleSave();
+    };
+    document.getElementById('ccP3ResetFamily').onclick=function(){
+        delete ccFamilyOffsets[String(c.id)];
+        clearWordLayoutCache();renderOverlay();scheduleSave();ccDrawCaption();
+    };
+}
     function ccBrollContentURL(item,isVideo){
         if(typeof item==='string')return item;
         if(!item||typeof item!=='object')return '';
@@ -2493,12 +2713,13 @@ function ccGradientStyle(color,color2,angle){
         }
     }
 
-    function ccProjectSnapshot(){
-        var snapshot=CapState.snapshot();
-        snapshot.apiBrolls=ccRawBrolls(); // All original API suggestions and alternatives.
-        snapshot.brolls=ccBrolls().map(ccSerializeBroll); // Exactly the enabled Page2 API clips, each with its own selected asset.
-        return snapshot;
-    }
+   function ccProjectSnapshot(){
+    var snapshot=CapState.snapshot();
+    snapshot.apiBrolls=ccRawBrolls(); // All original API suggestions and alternatives.
+    snapshot.brolls=ccBrolls().map(ccSerializeBroll); // Exactly the enabled Page2 API clips, each with its own selected asset.
+    snapshot.familyOffsets=JSON.parse(JSON.stringify(ccFamilyOffsets));
+    return snapshot;
+}
     function scheduleSave(){
         clearTimeout(saveTimer);
 
@@ -2703,178 +2924,179 @@ function ccGradientStyle(color,color2,angle){
     // ====================================================
 
     function buildRenderItems(snapshot){
-        var out=[];
-        var items=snapshot.captions||[];
-        var mode=snapshot.displayMode||snapshot.mode||"line";
+    var out=[];
+    var items=snapshot.captions||[];
+    var mode=snapshot.displayMode||snapshot.mode||"line";
 
-        var template=snapshot.template||{};
+    var template=snapshot.template||{};
 
-        var accent=
-            template.importantColor||
-            template.highlightColor||
-            (template.text&&template.text.highlightColor)||
-            "#FFD400";
+    var accent=
+        template.importantColor||
+        template.highlightColor||
+        (template.text&&template.text.highlightColor)||
+        "#FFD400";
 
-        var normal=
-            (template.text&&template.text.color)||
-            "#FFFFFF";
+    var normal=
+        (template.text&&template.text.color)||
+        "#FFFFFF";
 
-        for(var i=0;i<items.length;i++){
-            var c=items[i];
+    for(var i=0;i<items.length;i++){
+        var c=items[i];
 
-            if(
-                (!c.words||!c.words.length)&&
-                CapState.rebuildWords
-            ){
-                CapState.rebuildWords(c);
-            }
-
-            var words=c.words||[];
-            var basePositions=measureWordPositions(c,words);
-
-            for(var j=0;j<words.length;j++){
-                var w=words[j];
-                var style=wordStyle(c,j);
-
-                var layout=basePositions[j]||{
-                    x:.5,
-                    y:.82,
-                    size:style.size
-                };
-
-                var pos=effectiveWordPosition(
-                    c,j,basePositions
-                );
-
-                pos=ccClampWordLayoutPosition(pos,w,style,layout);
-
-                style.size=layout.size;
-
-                // Extra metadata only: do not change the UI, stored X/Y,
-                // font size, wrapping, or animation. The host uses this to
-                // align visible ink centers *relative* to a shared row Y.
-                var inkMetrics=measureWordInkCenter(w.text,style,layout.size);
-                // Reference ink (full ascender+descender) so the host can cancel per-word
-                // ink-box anchor shifts (g/y/p words riding up, t/l words dropping).
-                var inkRef=measureWordInkCenter("Hg",style,layout.size);
-
-                var common={
-                    id:w.id||c.id+"_w"+j,
-                    parentId:c.id,
-                    wordIndex:j,
-                    text:w.text,
-                    important:wordImportant(c,j),
-                    position:{
-                        x:pos.x,
-                        y:pos.y
-                    },
-                    style:copyStyle(style),
-                    gradient:!!style.gradient&&!ccOnlyEmoji(w.text),
-                    gradientAngle:style.gradientAngle,
-                    isEmoji:ccOnlyEmoji(w.text),
-                    containsEmoji:ccSplitEmojiRuns(w.text).some(function(run){return run.emoji;}),
-                    skipTextColor:ccOnlyEmoji(w.text),
-                    inkMetrics:inkMetrics,
-                    inkRef:inkRef,
-                    timingMode:mode
-                };
-
-                if(common.isEmoji){
-                    // Host can honor skipTextColor to preserve the native emoji glyph.
-                    common.style.gradient=false;
-                    common.style.color='#FFFFFF';
-                    common.style.color2='#FFFFFF';
-                }
-
-                if(mode==="line-highlight"){
-                    var base=JSON.parse(
-                        JSON.stringify(common)
-                    );
-
-                    base.id=common.id+"_base";
-                    base.layer="base";
-                    base.start=c.start;
-                    base.end=c.end;
-                    base.important=false;
-                    base.style.color=normal;
-                    base.style.color2=(template.text||{}).color2||normal;
-                    base.style.gradient=base.style.color.toLowerCase()!==String(base.style.color2).toLowerCase();
-                    base.gradient=common.isEmoji?false:base.style.gradient;
-                    if(common.isEmoji){base.style.gradient=false;base.style.color='#FFFFFF';base.style.color2='#FFFFFF';}
-
-                    out.push(base);
-
-                    var active=JSON.parse(
-                        JSON.stringify(common)
-                    );
-
-                    active.id=common.id+"_highlight";
-                    active.layer="highlight";
-                    active.start=Math.max(
-                        c.start,
-                        Number(w.start)
-                    );
-
-                    active.end=Math.min(
-                        c.end,
-                        Number(w.end)
-                    );
-
-                    if(active.end<=active.start){
-                        active.end=active.start+.05;
-                    }
-
-                    active.important=true;
-                    active.style.color=accent;
-                    active.style.color2=template.importantColor2||accent;
-                    active.style.gradient=active.style.color.toLowerCase()!==String(active.style.color2).toLowerCase();
-                    active.gradient=common.isEmoji?false:active.style.gradient;
-                    if(common.isEmoji){active.style.gradient=false;active.style.color='#FFFFFF';active.style.color2='#FFFFFF';}
-
-                    out.push(active);
-                }else{
-                    common.start=
-                        mode==="line"
-                            ?c.start
-                            :w.start;
-
-                    common.end=
-                        mode==="line"
-                            ?c.end
-                            :w.end;
-
-                    out.push(common);
-                }
-            }
+        if(
+            (!c.words||!c.words.length)&&
+            CapState.rebuildWords
+        ){
+            CapState.rebuildWords(c);
         }
 
-        return out;
+        var words=c.words||[];
+        var resolvedMode=ccCaptionPosMode(c);
+        var basePositions=measureWordPositions(c,words,resolvedMode);
+
+        for(var j=0;j<words.length;j++){
+            var w=words[j];
+            var style=wordStyle(c,j);
+
+            var layout=basePositions[j]||{
+                x:.5,
+                y:.82,
+                size:style.size
+            };
+
+            var pos=effectiveWordPosition(
+                c,j,basePositions
+            );
+
+            pos=ccClampWordLayoutPosition(pos,w,style,layout);
+
+            style.size=layout.size;
+
+            // Extra metadata only: do not change the UI, stored X/Y,
+            // font size, wrapping, or animation. The host uses this to
+            // align visible ink centers *relative* to a shared row Y.
+            var inkMetrics=measureWordInkCenter(w.text,style,layout.size);
+            // Reference ink (full ascender+descender) so the host can cancel per-word
+            // ink-box anchor shifts (g/y/p words riding up, t/l words dropping).
+            var inkRef=measureWordInkCenter("Hg",style,layout.size);
+
+            var common={
+                id:w.id||c.id+"_w"+j,
+                parentId:c.id,
+                wordIndex:j,
+                text:w.text,
+                important:wordImportant(c,j),
+                position:{
+                    x:pos.x,
+                    y:pos.y
+                },
+                style:copyStyle(style),
+                gradient:!!style.gradient&&!ccOnlyEmoji(w.text),
+                gradientAngle:style.gradientAngle,
+                isEmoji:ccOnlyEmoji(w.text),
+                containsEmoji:ccSplitEmojiRuns(w.text).some(function(run){return run.emoji;}),
+                skipTextColor:ccOnlyEmoji(w.text),
+                inkMetrics:inkMetrics,
+                inkRef:inkRef,
+                timingMode:mode,
+                layoutMode:resolvedMode
+            };
+
+            if(common.isEmoji){
+                // Host can honor skipTextColor to preserve the native emoji glyph.
+                common.style.gradient=false;
+                common.style.color='#FFFFFF';
+                common.style.color2='#FFFFFF';
+            }
+
+            if(mode==="line-highlight"){
+                var base=JSON.parse(
+                    JSON.stringify(common)
+                );
+
+                base.id=common.id+"_base";
+                base.layer="base";
+                base.start=c.start;
+                base.end=c.end;
+                base.important=false;
+                base.style.color=normal;
+                base.style.color2=(template.text||{}).color2||normal;
+                base.style.gradient=base.style.color.toLowerCase()!==String(base.style.color2).toLowerCase();
+                base.gradient=common.isEmoji?false:base.style.gradient;
+                if(common.isEmoji){base.style.gradient=false;base.style.color='#FFFFFF';base.style.color2='#FFFFFF';}
+
+                out.push(base);
+
+                var active=JSON.parse(
+                    JSON.stringify(common)
+                );
+
+                active.id=common.id+"_highlight";
+                active.layer="highlight";
+                active.start=Math.max(
+                    c.start,
+                    Number(w.start)
+                );
+
+                active.end=Math.min(
+                    c.end,
+                    Number(w.end)
+                );
+
+                if(active.end<=active.start){
+                    active.end=active.start+.05;
+                }
+
+                active.important=true;
+                active.style.color=accent;
+                active.style.color2=template.importantColor2||accent;
+                active.style.gradient=active.style.color.toLowerCase()!==String(active.style.color2).toLowerCase();
+                active.gradient=common.isEmoji?false:active.style.gradient;
+                if(common.isEmoji){active.style.gradient=false;active.style.color='#FFFFFF';active.style.color2='#FFFFFF';}
+
+                out.push(active);
+            }else{
+                common.start=
+                    mode==="line"
+                        ?c.start
+                        :w.start;
+
+                common.end=
+                    mode==="line"
+                        ?c.end
+                        :w.end;
+
+                out.push(common);
+            }
+        }
     }
 
-    function finalPayload(){
-        var snapshot=ccProjectSnapshot();
-        snapshot.template=snapshot.template||{};
-        snapshot.template.text=snapshot.template.text||{};
-        var tx=snapshot.template.text;
-        tx.color2=tx.color2||tx.color||'#FFFFFF';
-        snapshot.template.importantColor2=snapshot.template.importantColor2||snapshot.template.importantColor||'#FFD400';
-        tx.gradientAngle=clamp(Number(tx.gradientAngle===undefined?90:tx.gradientAngle),0,360);
-        snapshot.template.gradient=(String(tx.color||'#FFFFFF').toLowerCase()!==String(tx.color2).toLowerCase()||
-            String(snapshot.template.importantColor||'#FFD400').toLowerCase()!==String(snapshot.template.importantColor2).toLowerCase());
-        var bg=snapshot.template.background||{};
-        bg.mode=bg.mode==='solid'||(!bg.mode&&bg.enabled)?'solid':'none';
-        bg.enabled=bg.mode==='solid';
-        bg.cornerRadius=bg.radius===undefined?(bg.cornerRadius||0):bg.radius;
-        snapshot.template.background=bg;
+    return out;
+}
 
-        snapshot.mode=currentDisplayMode();
-        snapshot.displayMode=currentDisplayMode();
-        snapshot.renderItems=buildRenderItems(snapshot);
-        snapshot.renderItemType="word";
+function finalPayload(){
+    var snapshot=ccProjectSnapshot();
+    snapshot.template=snapshot.template||{};
+    snapshot.template.text=snapshot.template.text||{};
+    var tx=snapshot.template.text;
+    tx.color2=tx.color2||tx.color||'#FFFFFF';
+    snapshot.template.importantColor2=snapshot.template.importantColor2||snapshot.template.importantColor||'#FFD400';
+    tx.gradientAngle=clamp(Number(tx.gradientAngle===undefined?90:tx.gradientAngle),0,360);
+    snapshot.template.gradient=(String(tx.color||'#FFFFFF').toLowerCase()!==String(tx.color2).toLowerCase()||
+        String(snapshot.template.importantColor||'#FFD400').toLowerCase()!==String(snapshot.template.importantColor2).toLowerCase());
+    var bg=snapshot.template.background||{};
+    bg.mode=bg.mode==='solid'||(!bg.mode&&bg.enabled)?'solid':'none';
+    bg.enabled=bg.mode==='solid';
+    bg.cornerRadius=bg.radius===undefined?(bg.cornerRadius||0):bg.radius;
+    snapshot.template.background=bg;
 
-        return snapshot;
-    }
+    snapshot.mode=currentDisplayMode();
+    snapshot.displayMode=currentDisplayMode();
+    snapshot.renderItems=buildRenderItems(snapshot);
+    snapshot.renderItemType="word";
 
+    return snapshot;
+}
     // ====================================================
     // CEP ASSET PREPARATION (JavaScript only, no Python helper)
     // Only called by Apply to Timeline; the editor UI / position math is untouched.
